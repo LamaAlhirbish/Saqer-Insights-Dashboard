@@ -1,0 +1,19 @@
+packages:
+  "recharts": "Used for all operational overview charts (Area, Bar, Pie)"
+  "@tanstack/react-table": "Used for the advanced mailbox operations data table"
+  "framer-motion": "Used for premium dashboard entrance animations and micro-interactions"
+  "date-fns": "Used for date formatting in charts and table"
+  "clsx": "Utility for constructing class names conditionally"
+  "tailwind-merge": "Utility for merging Tailwind classes"
+
+images:
+  - path: "artifacts/saqer-dashboard/public/images/logo.png"
+    description: "Minimalist geometric logo mark representing an intelligent AI falcon (Saqer) in deep vibrant blue and purple, on a transparent background, premium enterprise SaaS style"
+    aspect_ratio: "1:1"
+  - path: "artifacts/saqer-dashboard/public/images/avatar.png"
+    description: "Professional corporate avatar illustration of a manager in a dark suit, modern vector style, dark background"
+    aspect_ratio: "1:1"
+
+notes:
+  - "Using placeholderData with the generated React Query hooks to ensure the beautiful prototype is fully visible and realistic even if the backend API is not yet populated."
+  - "Implemented a custom dark enterprise theme (Deep Navy & Slate) by enforcing dark mode variables on the :root."
