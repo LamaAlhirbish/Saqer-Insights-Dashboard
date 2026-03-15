@@ -1,0 +1,56 @@
+Update the existing dashboard with the following changes only. Do not rebuild the whole dashboard from scratch. Keep the current structure and layout as much as possible, but apply these functional and UI fixes:
+
+1. Refresh behavior
+- When the dashboard updates, do not reload the full page
+- Only refresh and update the values, charts, and table data dynamically
+
+2. Search section
+- Change the label/text from: Search Mailboxes
+- To: Search Email
+- When searching for an email, show a list of matching results
+- When the user clicks an email from the list, open a separate page that contains:
+  - Email details
+  - Current status
+
+3. Remove elements
+- Remove the Bill button
+- Remove SLA Distribution
+- Remove the icon shown in the upper-right corner of each box/card
+- Remove the purple border effect that appears on hover
+
+4. Filters behavior
+- When the user changes any filter, the dashboard data should refresh automatically based on the selected values
+- Do not require a full page reload
+
+5. Special Period filter
+- When the user selects Special Period, allow selecting:
+  - From date and time
+  - To date and time
+- The selector must include date, hour, and minute
+
+6. KPI card update
+- Replace:
+  - Total Emails Today
+- With:
+  - Total Emails
+
+7. Email Volume Trend chart updates
+- Change the chart title from:
+  - Email Volume Trend (14 Days)
+- To:
+  - Email Volume Trend
+- The chart must update dynamically based on the selected filter values
+- If the selected period is less than 1 day:
+  - The X-axis should show hours in 24-hour format
+- If the selected period is more than 1 day:
+  - The X-axis should show dates in format: DD Mon
+
+8. Export feature
+- Add an Export button in the upper-right side of the Email Volume Trend section
+- When the user clicks Export, export the related data in Excel sheet format
+
+Important:
+- Keep the existing dashboard design and structure as much as possible
+- Apply only the requested fixes and enhancements
+- Maintain a clean, modern, premium enterprise dashboard style
+- Make sure all changes feel smooth, practical, and production-ready
