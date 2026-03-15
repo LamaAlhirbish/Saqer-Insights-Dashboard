@@ -51,7 +51,7 @@ export function KpiCards() {
         // If invert is false, an increase is good (green) and decrease is bad (red).
         const isPositiveChange = kpi.change > 0;
         const isGood = kpi.invert ? !isPositiveChange : isPositiveChange;
-        const colorClass = isGood ? "text-emerald-400" : "text-destructive";
+        const colorClass = isGood ? "text-emerald-600" : "text-destructive";
         const Icon = isPositiveChange ? ArrowUpRight : ArrowDownRight;
 
         return (
