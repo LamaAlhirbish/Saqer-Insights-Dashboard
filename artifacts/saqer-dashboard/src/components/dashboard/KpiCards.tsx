@@ -16,7 +16,7 @@ export function KpiCards() {
   }
 
   const kpis = [
-    { label: "Total Emails Today", value: data.totalEmailsToday, change: data.totalEmailsTodayChange, invert: false },
+    { label: "Total Emails", value: data.totalEmailsToday, change: data.totalEmailsTodayChange, invert: false },
     { label: "Open Emails", value: data.openEmails, change: data.openEmailsChange, invert: true },
     { label: "Delayed Emails", value: data.delayedEmails, change: data.delayedEmailsChange, invert: true },
     { label: "High Priority", value: data.highPriorityEmails, change: data.highPriorityEmailsChange, invert: true },
@@ -56,7 +56,7 @@ export function KpiCards() {
           <motion.div 
             key={kpi.label} 
             variants={item}
-            className="relative bg-card rounded-xl border border-border p-5 transition-all duration-300 overflow-hidden"
+            className="relative bg-card rounded-xl border border-border p-5 transition-all duration-300 overflow-hidden hover:shadow-lg hover:shadow-black/10 hover:-translate-y-0.5"
           >
             <div className="mb-2">
               <span className="text-sm font-medium text-muted-foreground">{kpi.label}</span>

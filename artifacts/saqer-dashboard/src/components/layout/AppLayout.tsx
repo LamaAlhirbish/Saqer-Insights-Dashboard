@@ -9,6 +9,7 @@ import {
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { MOCK_EMAILS } from "@/lib/mock-data";
+import { useFilters } from "@/contexts/FilterContext";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -20,6 +21,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
+  const { filters, setFilter } = useFilters();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -48,6 +50,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
           e.mailbox.toLowerCase().includes(searchQuery.toLowerCase())
       )
     : [];
+
+  const filterDefs = [
+    { label: "Date Range", key: "dateRange" as const, options: ["Today", "Last 7 Days", "Last 30 Days", "Special Period"] },
+    { label: "Department", key: "department" as const, options: ["CUSO"], locked: true },
+    { label: "Team", key: "team" as const, options: ["All Teams", "CRM", "APIM", "ePayment"] },
+    { label: "Category", key: "category" as const, options: ["All Categories", "CRM Integration", "Payment", "Account"] },
+    { label: "Priority", key: "priority" as const, options: ["All Priorities", "Critical", "High", "Medium", "Low"] },
+    { label: "Status", key: "status" as const, options: ["All Statuses", "Open", "Delayed", "Resolved"] },
+    { label: "SLA", key: "sla" as const, options: ["All SLAs", "At Risk", "Breached", "On Track"] }
+  ];
 
   return (
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden font-sans">
@@ -134,22 +146,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <div className="px-6 py-3 border-b border-border bg-muted/30 flex items-center gap-3 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-6 py-3 border-b border-border bg-muted/30 flex items-center gap-3 overflow-x-auto no-scrollbar shrink-0 flex-wrap">
           <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider shrink-0 mr-2">Filters</span>
           
-          {[
-            { label: "Date Range", options: ["Today", "Last 7 Days", "Last 30 Days", "Special Period"] },
-            { label: "Department", options: ["CUSO"], locked: true },
-            { label: "Team", options: ["All Teams", "CRM", "APIM", "ePayment"] },
-            { label: "Category", options: ["All Categories", "CRM Integration", "Payment", "Account"] },
-            { label: "Priority", options: ["All Priorities", "Critical", "High", "Medium", "Low"] },
-            { label: "Status", options: ["All Statuses", "Open", "Delayed", "Resolved"] },
-            { label: "SLA", options: ["All SLAs", "At Risk", "Breached", "On Track"] }
-          ].map((filter) => (
+          {filterDefs.map((filter) => (
             <select 
               key={filter.label}
               disabled={'locked' in filter && filter.locked}
+              value={filters[filter.key]}
+              onChange={(e) => setFilter(filter.key, e.target.value)}
               className={cn(
                 "bg-card border border-border text-xs rounded-full px-3 py-1.5 focus:ring-1 focus:ring-primary outline-none appearance-none hover:border-primary/50 transition-colors shrink-0 cursor-pointer text-foreground",
                 'locked' in filter && filter.locked && "bg-primary/10 border-primary/30 text-primary font-medium cursor-default"
@@ -158,6 +164,25 @@ export function AppLayout({ children }: { children: ReactNode }) {
               {filter.options.map(opt => <option key={opt}>{opt}</option>)}
             </select>
           ))}
+
+          {filters.dateRange === "Special Period" && (
+            <div className="flex items-center gap-2 shrink-0">
+              <label className="text-xs text-muted-foreground">From:</label>
+              <input
+                type="datetime-local"
+                value={filters.fromDatetime}
+                onChange={(e) => setFilter("fromDatetime", e.target.value)}
+                className="bg-card border border-border text-xs rounded-full px-3 py-1.5 focus:ring-1 focus:ring-primary outline-none hover:border-primary/50 transition-colors text-foreground"
+              />
+              <label className="text-xs text-muted-foreground">To:</label>
+              <input
+                type="datetime-local"
+                value={filters.toDatetime}
+                onChange={(e) => setFilter("toDatetime", e.target.value)}
+                className="bg-card border border-border text-xs rounded-full px-3 py-1.5 focus:ring-1 focus:ring-primary outline-none hover:border-primary/50 transition-colors text-foreground"
+              />
+            </div>
+          )}
         </div>
 
         <main className="flex-1 overflow-y-auto p-6 scroll-smooth bg-background">

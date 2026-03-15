@@ -2,6 +2,7 @@ import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { FilterProvider } from "@/contexts/FilterContext";
 import Dashboard from "@/pages/Dashboard";
 import PlaceholderPage from "@/pages/PlaceholderPage";
 import Login from "@/pages/Login";
@@ -37,12 +38,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <div className="dark">
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
-          <Toaster />
-        </div>
+        <FilterProvider>
+          <div className="dark">
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </div>
+        </FilterProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

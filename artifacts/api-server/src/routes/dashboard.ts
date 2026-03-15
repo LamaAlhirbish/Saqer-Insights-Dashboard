@@ -15,16 +15,39 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/kpis", (_req, res) => {
+function getDateSliceCount(dateRange: unknown, totalDays: number): number {
+  if (dateRange === "Last 7 Days") return 7;
+  if (dateRange === "Last 30 Days") return totalDays;
+  if (dateRange === "Special Period") return totalDays;
+  return 1;
+}
+
+function isSubDayPeriod(dateRange: unknown, fromDatetime: unknown, toDatetime: unknown): boolean {
+  if (dateRange === "Special Period" && fromDatetime && toDatetime) {
+    const from = new Date(fromDatetime as string);
+    const to = new Date(toDatetime as string);
+    const diffMs = to.getTime() - from.getTime();
+    return diffMs > 0 && diffMs < 24 * 60 * 60 * 1000;
+  }
+  return false;
+}
+
+router.get("/kpis", (req, res) => {
+  const { dateRange } = req.query;
+  let scale = 1.0;
+  if (dateRange === "Last 7 Days") scale = 7;
+  else if (dateRange === "Last 30 Days") scale = 30;
+  else if (dateRange === "Special Period") scale = 3;
+
   const data = GetDashboardKpisResponse.parse({
-    totalEmailsToday: 347,
-    openEmails: 128,
-    delayedEmails: 43,
-    highPriorityEmails: 31,
-    emailsAtSlaRisk: 19,
-    resolvedToday: 204,
-    escalatedCases: 7,
-    avgResponseTimeHours: 3.4,
+    totalEmailsToday: Math.round(347 * scale),
+    openEmails: Math.round(128 * (scale > 1 ? scale * 0.6 : 1)),
+    delayedEmails: Math.round(43 * (scale > 1 ? scale * 0.5 : 1)),
+    highPriorityEmails: Math.round(31 * (scale > 1 ? scale * 0.4 : 1)),
+    emailsAtSlaRisk: Math.round(19 * (scale > 1 ? scale * 0.3 : 1)),
+    resolvedToday: Math.round(204 * scale),
+    escalatedCases: Math.round(7 * (scale > 1 ? scale * 0.2 : 1)),
+    avgResponseTimeHours: +(3.4 * (scale > 1 ? 1.1 : 1)).toFixed(1),
     totalEmailsTodayChange: 12.4,
     openEmailsChange: -5.2,
     delayedEmailsChange: 8.7,
@@ -37,7 +60,27 @@ router.get("/kpis", (_req, res) => {
   res.json(data);
 });
 
-router.get("/email-volume-trend", (_req, res) => {
+router.get("/email-volume-trend", (req, res) => {
+  const { dateRange, fromDatetime, toDatetime } = req.query;
+
+  if (isSubDayPeriod(dateRange, fromDatetime, toDatetime)) {
+    const hours = Array.from({ length: 24 }, (_, i) =>
+      `${String(i).padStart(2, "0")}:00`
+    );
+    const totals = [12, 8, 5, 3, 2, 4, 11, 28, 45, 52, 48, 41, 38, 44, 50, 47, 39, 32, 25, 20, 18, 15, 14, 13];
+    const supports = [8, 5, 3, 2, 1, 3, 7, 19, 32, 38, 35, 29, 26, 31, 36, 33, 27, 22, 17, 14, 12, 10, 9, 9];
+
+    const data = GetEmailVolumeTrendResponse.parse(
+      hours.map((date, i) => ({
+        date,
+        total: totals[i],
+        support: supports[i],
+        nonSupport: totals[i] - supports[i],
+      }))
+    );
+    return res.json(data);
+  }
+
   const dates = [
     "Mar 01", "Mar 02", "Mar 03", "Mar 04", "Mar 05", "Mar 06", "Mar 07",
     "Mar 08", "Mar 09", "Mar 10", "Mar 11", "Mar 12", "Mar 13", "Mar 14",
@@ -45,18 +88,24 @@ router.get("/email-volume-trend", (_req, res) => {
   const totals = [298, 312, 287, 341, 325, 295, 189, 208, 334, 358, 319, 347, 361, 347];
   const supports = [201, 218, 194, 247, 231, 198, 123, 145, 238, 264, 227, 251, 268, 247];
 
+  const sliceCount = getDateSliceCount(dateRange, dates.length);
+
   const data = GetEmailVolumeTrendResponse.parse(
-    dates.map((date, i) => ({
-      date,
-      total: totals[i],
-      support: supports[i],
-      nonSupport: totals[i] - supports[i],
-    }))
+    dates.slice(-sliceCount).map((date, i) => {
+      const idx = dates.length - sliceCount + i;
+      return {
+        date,
+        total: totals[idx],
+        support: supports[idx],
+        nonSupport: totals[idx] - supports[idx],
+      };
+    })
   );
   res.json(data);
 });
 
-router.get("/open-vs-resolved", (_req, res) => {
+router.get("/open-vs-resolved", (req, res) => {
+  const { dateRange } = req.query;
   const dates = [
     "Mar 01", "Mar 02", "Mar 03", "Mar 04", "Mar 05", "Mar 06", "Mar 07",
     "Mar 08", "Mar 09", "Mar 10", "Mar 11", "Mar 12", "Mar 13", "Mar 14",
@@ -64,12 +113,17 @@ router.get("/open-vs-resolved", (_req, res) => {
   const opens = [142, 151, 138, 167, 155, 143, 98, 112, 158, 172, 148, 161, 175, 128];
   const resolved = [156, 161, 149, 174, 170, 152, 91, 133, 176, 186, 171, 190, 186, 219];
 
+  const sliceCount = getDateSliceCount(dateRange, dates.length);
+
   const data = GetOpenVsResolvedTrendResponse.parse(
-    dates.map((date, i) => ({
-      date,
-      open: opens[i],
-      resolved: resolved[i],
-    }))
+    dates.slice(-sliceCount).map((date, i) => {
+      const idx = dates.length - sliceCount + i;
+      return {
+        date,
+        open: opens[idx],
+        resolved: resolved[idx],
+      };
+    })
   );
   res.json(data);
 });

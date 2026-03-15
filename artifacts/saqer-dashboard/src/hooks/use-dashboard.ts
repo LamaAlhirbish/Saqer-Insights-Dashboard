@@ -25,48 +25,174 @@ import {
   MOCK_AI_INSIGHTS
 } from "@/lib/mock-data";
 
+import { useFilters } from "@/contexts/FilterContext";
+import { useMemo } from "react";
+
 const REFETCH_INTERVAL = 5 * 60 * 1000;
 
+function useFilterQueryString() {
+  const { filters } = useFilters();
+
+  return useMemo(() => {
+    const params = new URLSearchParams();
+    if (filters.dateRange) params.set("dateRange", filters.dateRange);
+    if (filters.team && filters.team !== "All Teams") params.set("team", filters.team);
+    if (filters.category && filters.category !== "All Categories") params.set("category", filters.category);
+    if (filters.priority && filters.priority !== "All Priorities") params.set("priority", filters.priority);
+    if (filters.status && filters.status !== "All Statuses") params.set("status", filters.status);
+    if (filters.sla && filters.sla !== "All SLAs") params.set("slaStatus", filters.sla);
+    if (filters.dateRange === "Special Period") {
+      if (filters.fromDatetime) params.set("fromDatetime", filters.fromDatetime);
+      if (filters.toDatetime) params.set("toDatetime", filters.toDatetime);
+    }
+    return params.toString();
+  }, [filters]);
+}
+
+function appendQuery(baseUrl: string, qs: string): string {
+  if (!qs) return baseUrl;
+  return `${baseUrl}?${qs}`;
+}
+
 export function useDashboardKpis() {
-  return useGetDashboardKpis({ query: { placeholderData: MOCK_KPIS, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetDashboardKpis({
+    query: {
+      placeholderData: MOCK_KPIS,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["dashboard-kpis", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/kpis", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useVolumeTrend() {
-  return useGetEmailVolumeTrend({ query: { placeholderData: MOCK_VOLUME_TREND, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetEmailVolumeTrend({
+    query: {
+      placeholderData: MOCK_VOLUME_TREND,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["volume-trend", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/email-volume-trend", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useOpenVsResolved() {
-  return useGetOpenVsResolvedTrend({ query: { placeholderData: MOCK_OPEN_VS_RESOLVED, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetOpenVsResolvedTrend({
+    query: {
+      placeholderData: MOCK_OPEN_VS_RESOLVED,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["open-vs-resolved", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/open-vs-resolved", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useDelayedByCategory() {
-  return useGetDelayedByCategory({ query: { placeholderData: MOCK_DELAYED_BY_CATEGORY, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetDelayedByCategory({
+    query: {
+      placeholderData: MOCK_DELAYED_BY_CATEGORY,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["delayed-by-category", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/delayed-by-category", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useEmailsByPriority() {
-  return useGetEmailsByPriority({ query: { placeholderData: MOCK_PRIORITY, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetEmailsByPriority({
+    query: {
+      placeholderData: MOCK_PRIORITY,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["emails-by-priority", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/emails-by-priority", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useEmailsByTeam() {
-  return useGetEmailsByTeam({ query: { placeholderData: MOCK_TEAMS, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetEmailsByTeam({
+    query: {
+      placeholderData: MOCK_TEAMS,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["emails-by-team", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/emails-by-team", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useSlaDistribution() {
-  return useGetSlaDistribution({ query: { placeholderData: MOCK_SLA, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetSlaDistribution({
+    query: {
+      placeholderData: MOCK_SLA,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["sla-distribution", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/sla-distribution", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useTopIssueCategories() {
-  return useGetTopIssueCategories({ query: { placeholderData: MOCK_DELAYED_BY_CATEGORY, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetTopIssueCategories({
+    query: {
+      placeholderData: MOCK_DELAYED_BY_CATEGORY,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["top-issue-categories", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/top-issue-categories", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useRootCauseDistribution() {
-  return useGetRootCauseDistribution({ query: { placeholderData: MOCK_ROOT_CAUSE, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetRootCauseDistribution({
+    query: {
+      placeholderData: MOCK_ROOT_CAUSE,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["root-cause-distribution", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/root-cause-distribution", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useEmailRecords() {
-  return useGetEmailRecords(undefined, { query: { placeholderData: MOCK_EMAILS, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetEmailRecords(undefined, {
+    query: {
+      placeholderData: MOCK_EMAILS,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["email-records", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/emails", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }
 
 export function useAiInsightsData() {
-  return useGetAiInsights({ query: { placeholderData: MOCK_AI_INSIGHTS, refetchInterval: REFETCH_INTERVAL } });
+  const qs = useFilterQueryString();
+  return useGetAiInsights({
+    query: {
+      placeholderData: MOCK_AI_INSIGHTS,
+      refetchInterval: REFETCH_INTERVAL,
+      queryKey: ["ai-insights", qs],
+      queryFn: ({ signal }) =>
+        fetch(appendQuery("/api/dashboard/ai-insights", qs), { signal }).then((r) => r.json()),
+    },
+  });
 }

@@ -4,6 +4,7 @@ import {
   useDelayedByCategory, 
   useEmailsByPriority
 } from "@/hooks/use-dashboard";
+import { useFilters } from "@/contexts/FilterContext";
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
   BarChart, Bar, PieChart, Pie, Cell, Legend
@@ -16,7 +17,7 @@ function ChartCard({ title, children, className = "" }: { title: string, childre
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.4 }}
-      className={`bg-card rounded-xl border border-border p-5 flex flex-col shadow-sm hover:shadow-md transition-shadow ${className}`}
+      className={`bg-card rounded-xl border border-border p-5 flex flex-col shadow-sm transition-all duration-300 hover:shadow-lg hover:shadow-black/10 hover:-translate-y-0.5 ${className}`}
     >
       <h3 className="text-base font-semibold text-foreground mb-4">{title}</h3>
       <div className="flex-1 min-h-[250px] w-full">
@@ -49,11 +50,23 @@ export function DashboardCharts() {
   const { data: openVsResolvedData } = useOpenVsResolved();
   const { data: delayedData } = useDelayedByCategory();
   const { data: priorityData } = useEmailsByPriority();
+  const { isSubDayPeriod } = useFilters();
+
+  const volumeTickFormatter = (val: string) => {
+    if (isSubDayPeriod) {
+      return val;
+    }
+    const parts = val.split(" ");
+    if (parts.length === 2) {
+      return `${parts[1]} ${parts[0]}`;
+    }
+    return val;
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       
-      <ChartCard title="Email Volume Trend (14 Days)" className="lg:col-span-2">
+      <ChartCard title="Email Volume Trend" className="lg:col-span-2">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={volumeData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <defs>
@@ -63,7 +76,7 @@ export function DashboardCharts() {
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => val.substring(5)} />
+            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={volumeTickFormatter} />
             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
             <RechartsTooltip content={<CustomTooltip />} />
             <Area type="monotone" dataKey="total" name="Total Volume" stroke="hsl(var(--primary))" strokeWidth={2} fillOpacity={1} fill="url(#colorTotal)" />
@@ -107,9 +120,9 @@ export function DashboardCharts() {
 
       <ChartCard title="Open vs Resolved" className="lg:col-span-2">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={openVsResolvedData?.slice(-7)} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+          <BarChart data={openVsResolvedData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => val.substring(5)} />
+            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => { const parts = val.split(" "); return parts.length === 2 ? `${parts[1]} ${parts[0]}` : val; }} />
             <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
             <RechartsTooltip content={<CustomTooltip />} />
             <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
