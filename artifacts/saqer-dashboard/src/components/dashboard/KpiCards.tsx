@@ -1,5 +1,5 @@
 import { useDashboardKpis } from "@/hooks/use-dashboard";
-import { ArrowUpRight, ArrowDownRight, Activity } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight } from "lucide-react";
 import { motion } from "framer-motion";
 
 export function KpiCards() {
@@ -46,9 +46,7 @@ export function KpiCards() {
       animate="show"
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
     >
-      {kpis.map((kpi, index) => {
-        // If invert is true, an increase is bad (red) and decrease is good (green).
-        // If invert is false, an increase is good (green) and decrease is bad (red).
+      {kpis.map((kpi) => {
         const isPositiveChange = kpi.change > 0;
         const isGood = kpi.invert ? !isPositiveChange : isPositiveChange;
         const colorClass = isGood ? "text-emerald-600" : "text-destructive";
@@ -58,19 +56,13 @@ export function KpiCards() {
           <motion.div 
             key={kpi.label} 
             variants={item}
-            className="group relative bg-card rounded-xl border border-border p-5 hover:shadow-lg hover:border-primary/40 transition-all duration-300 overflow-hidden"
+            className="relative bg-card rounded-xl border border-border p-5 transition-all duration-300 overflow-hidden"
           >
-            {/* Subtle glow effect on hover */}
-            <div className="absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-            
-            <div className="flex justify-between items-start mb-2 relative z-10">
+            <div className="mb-2">
               <span className="text-sm font-medium text-muted-foreground">{kpi.label}</span>
-              <div className="p-1.5 bg-muted rounded-md text-muted-foreground group-hover:text-primary transition-colors">
-                <Activity className="w-4 h-4" />
-              </div>
             </div>
             
-            <div className="flex items-end gap-3 relative z-10">
+            <div className="flex items-end gap-3">
               <span className="text-3xl font-display font-bold text-foreground">
                 {typeof kpi.value === 'number' && kpi.value % 1 !== 0 ? kpi.value.toFixed(1) : kpi.value}
               </span>

@@ -1,35 +1,25 @@
-import { ReactNode, useState, useEffect } from "react";
-import { Link, useLocation } from "wouter";
+import { ReactNode, useState, useEffect, useRef } from "react";
+import { useLocation } from "wouter";
 import { 
-  LayoutDashboard, 
-  Mail, 
-  BarChart3, 
-  BrainCircuit, 
-  Settings, 
-  LogOut,
-  Bell,
   Search,
   Filter,
-  Clock
+  Clock,
+  LogOut
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { MOCK_EMAILS } from "@/lib/mock-data";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const NAV_ITEMS = [
-  { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Emails", href: "/emails", icon: Mail },
-  { label: "Analytics", href: "/analytics", icon: BarChart3 },
-  { label: "AI Insights", href: "/insights", icon: BrainCircuit },
-  { label: "Settings", href: "/settings", icon: Settings },
-];
-
 export function AppLayout({ children }: { children: ReactNode }) {
-  const [location] = useLocation();
+  const [, setLocation] = useLocation();
   const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -38,71 +28,38 @@ export function AppLayout({ children }: { children: ReactNode }) {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const formattedTime = lastUpdated.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+  const filteredEmails = searchQuery.trim()
+    ? MOCK_EMAILS.filter(
+        (e) =>
+          e.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          e.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          e.mailbox.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : [];
 
   return (
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden font-sans">
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-sidebar-border bg-sidebar flex flex-col justify-between hidden md:flex shrink-0">
-        <div>
-          <div className="h-16 flex items-center px-6 border-b border-sidebar-border">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
+        <header className="h-16 flex items-center justify-between px-6 border-b border-border bg-card sticky top-0 z-40 shrink-0">
+          <div className="flex items-center gap-3">
             <img 
               src={`${import.meta.env.BASE_URL}images/logo.png`} 
               alt="Saqer AI" 
-              className="h-8 w-8 rounded-md mr-3 shadow-lg shadow-black/20"
+              className="h-8 w-8 rounded-md shadow-lg shadow-black/20"
             />
-            <span className="font-display font-bold text-xl tracking-tight text-sidebar-foreground">Saqer AI</span>
-          </div>
-          <nav className="p-4 space-y-1.5">
-            {NAV_ITEMS.map((item) => {
-              const isActive = location === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group font-medium text-sm",
-                    isActive 
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground" 
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  )}
-                >
-                  <item.icon className={cn(
-                    "w-5 h-5 transition-colors",
-                    isActive ? "text-sidebar-accent-foreground" : "group-hover:text-sidebar-accent-foreground"
-                  )} />
-                  {item.label}
-                  {isActive && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-        
-        <div className="p-4 border-t border-sidebar-border">
-          <div className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-sidebar-accent transition-colors cursor-pointer group">
-            <img 
-              src={`${import.meta.env.BASE_URL}images/avatar.png`}
-              alt="Avatar"
-              className="w-9 h-9 rounded-full border border-sidebar-border"
-            />
-            <div className="flex flex-col">
-              <span className="text-sm font-semibold text-sidebar-foreground">Sarah Jenkins</span>
-              <span className="text-xs text-sidebar-foreground/60">Operations Lead</span>
-            </div>
-            <LogOut className="w-4 h-4 ml-auto text-sidebar-foreground/60 group-hover:text-red-300 transition-colors" />
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        {/* Header */}
-        <header className="h-16 flex items-center justify-between px-6 border-b border-border bg-card sticky top-0 z-40 shrink-0">
-          <div className="flex items-center gap-4">
-            <h1 className="font-display font-semibold text-lg text-foreground">Dashboard</h1>
+            <h1 className="font-display font-bold text-lg text-foreground">Saqer AI Dashboard</h1>
             <div className="h-4 w-px bg-border hidden sm:block"></div>
             <span className="text-sm text-muted-foreground hidden sm:block">
               {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -119,22 +76,64 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 Updates every 5 min
               </span>
             </div>
-            <div className="relative hidden md:block">
+            <div className="relative hidden md:block" ref={searchRef}>
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input 
                 type="text" 
-                placeholder="Search mailboxes..." 
+                placeholder="Search Email" 
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setShowDropdown(true);
+                }}
+                onFocus={() => { if (searchQuery.trim()) setShowDropdown(true); }}
                 className="w-56 bg-muted border border-border rounded-full pl-9 pr-4 py-1.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
               />
+              {showDropdown && filteredEmails.length > 0 && (
+                <div className="absolute top-full mt-2 left-0 w-80 bg-card border border-border rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto">
+                  {filteredEmails.map((email) => (
+                    <button
+                      key={email.id}
+                      className="w-full text-left px-4 py-3 hover:bg-muted/60 transition-colors border-b border-border last:border-b-0 cursor-pointer"
+                      onClick={() => {
+                        setShowDropdown(false);
+                        setSearchQuery("");
+                        setLocation(`/email/${email.id}`);
+                      }}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-mono text-primary">{email.id}</span>
+                        <span className={cn(
+                          "text-xs px-2 py-0.5 rounded-full font-medium",
+                          email.status === "Resolved" && "bg-emerald-500/20 text-emerald-400",
+                          email.status === "Delayed" && "bg-destructive/20 text-destructive",
+                          email.status === "In Progress" && "bg-blue-500/20 text-blue-400",
+                          email.status === "Open" && "bg-yellow-500/20 text-yellow-400"
+                        )}>{email.status}</span>
+                      </div>
+                      <p className="text-sm text-foreground truncate">{email.subject}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{email.mailbox}</p>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {showDropdown && searchQuery.trim() && filteredEmails.length === 0 && (
+                <div className="absolute top-full mt-2 left-0 w-80 bg-card border border-border rounded-xl shadow-xl z-50 p-4 text-center text-sm text-muted-foreground">
+                  No emails found
+                </div>
+              )}
             </div>
-            <button className="p-2 rounded-full hover:bg-muted text-muted-foreground hover:text-primary transition-colors relative">
-              <Bell className="w-5 h-5" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-destructive rounded-full border-2 border-card"></span>
+            <span className="text-sm text-muted-foreground hidden sm:block">Hi Sarah Jenkins</span>
+            <button
+              onClick={() => setLocation("/login")}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
             </button>
           </div>
         </header>
 
-        {/* Global Filter Bar */}
         <div className="px-6 py-3 border-b border-border bg-muted/30 flex items-center gap-3 overflow-x-auto no-scrollbar shrink-0">
           <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider shrink-0 mr-2">Filters</span>
@@ -161,7 +160,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
           ))}
         </div>
 
-        {/* Scrollable Page Content */}
         <main className="flex-1 overflow-y-auto p-6 scroll-smooth bg-background">
           <div className="max-w-[1600px] mx-auto space-y-6">
             {children}

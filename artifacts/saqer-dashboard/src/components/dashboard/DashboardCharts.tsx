@@ -2,8 +2,7 @@ import {
   useVolumeTrend, 
   useOpenVsResolved, 
   useDelayedByCategory, 
-  useEmailsByPriority, 
-  useSlaDistribution 
+  useEmailsByPriority
 } from "@/hooks/use-dashboard";
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -50,12 +49,10 @@ export function DashboardCharts() {
   const { data: openVsResolvedData } = useOpenVsResolved();
   const { data: delayedData } = useDelayedByCategory();
   const { data: priorityData } = useEmailsByPriority();
-  const { data: slaData } = useSlaDistribution();
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       
-      {/* Top Row: 2 Col Area Chart */}
       <ChartCard title="Email Volume Trend (14 Days)" className="lg:col-span-2">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={volumeData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -74,60 +71,7 @@ export function DashboardCharts() {
         </ResponsiveContainer>
       </ChartCard>
 
-      {/* Top Row: 1 Col Pie Chart */}
-      <ChartCard title="SLA Distribution" className="lg:col-span-1">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={slaData}
-              cx="50%"
-              cy="45%"
-              innerRadius={60}
-              outerRadius={80}
-              paddingAngle={5}
-              dataKey="count"
-              stroke="none"
-            >
-              {slaData?.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
-            </Pie>
-            <RechartsTooltip content={<CustomTooltip />} />
-            <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-          </PieChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      {/* Bottom Row: 1 Col Bar Chart */}
-      <ChartCard title="Delayed by Category">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={delayedData} layout="vertical" margin={{ top: 0, right: 20, left: 20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
-            <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-            <YAxis type="category" dataKey="category" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={100} />
-            <RechartsTooltip content={<CustomTooltip />} />
-            <Bar dataKey="count" name="Delayed Emails" fill="hsl(var(--accent))" radius={[0, 4, 4, 0]} barSize={20} />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      {/* Bottom Row: 1 Col Bar Chart (Open vs Resolved Area used as bar for variety) */}
-      <ChartCard title="Open vs Resolved">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={openVsResolvedData?.slice(-7)} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => val.substring(5)} />
-            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
-            <RechartsTooltip content={<CustomTooltip />} />
-            <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-            <Bar dataKey="open" name="Open" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} stackId="a" />
-            <Bar dataKey="resolved" name="Resolved" fill="hsl(140 70% 50%)" radius={[4, 4, 0, 0]} stackId="a" />
-          </BarChart>
-        </ResponsiveContainer>
-      </ChartCard>
-
-      {/* Bottom Row: 1 Col Pie Chart */}
-      <ChartCard title="Emails by Priority">
+      <ChartCard title="Emails by Priority" className="lg:col-span-1">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -146,6 +90,32 @@ export function DashboardCharts() {
             <RechartsTooltip content={<CustomTooltip />} />
             <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
           </PieChart>
+        </ResponsiveContainer>
+      </ChartCard>
+
+      <ChartCard title="Delayed by Category">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={delayedData} layout="vertical" margin={{ top: 0, right: 20, left: 20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
+            <XAxis type="number" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+            <YAxis type="category" dataKey="category" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} width={100} />
+            <RechartsTooltip content={<CustomTooltip />} />
+            <Bar dataKey="count" name="Delayed Emails" fill="hsl(var(--accent))" radius={[0, 4, 4, 0]} barSize={20} />
+          </BarChart>
+        </ResponsiveContainer>
+      </ChartCard>
+
+      <ChartCard title="Open vs Resolved" className="lg:col-span-2">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={openVsResolvedData?.slice(-7)} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+            <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => val.substring(5)} />
+            <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+            <RechartsTooltip content={<CustomTooltip />} />
+            <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
+            <Bar dataKey="open" name="Open" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} stackId="a" />
+            <Bar dataKey="resolved" name="Resolved" fill="hsl(140 70% 50%)" radius={[4, 4, 0, 0]} stackId="a" />
+          </BarChart>
         </ResponsiveContainer>
       </ChartCard>
 

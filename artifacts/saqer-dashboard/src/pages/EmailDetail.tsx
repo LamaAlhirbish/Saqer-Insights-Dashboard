@@ -1,0 +1,110 @@
+import { useRoute, useLocation } from "wouter";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { MOCK_EMAILS } from "@/lib/mock-data";
+import { ArrowLeft } from "lucide-react";
+import { clsx } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+function cn(...inputs: (string | undefined | false)[]) {
+  return twMerge(clsx(inputs));
+}
+
+export default function EmailDetail() {
+  const [, params] = useRoute("/email/:id");
+  const [, setLocation] = useLocation();
+  const email = MOCK_EMAILS.find((e) => e.id === params?.id);
+
+  if (!email) {
+    return (
+      <AppLayout>
+        <div className="flex flex-col items-center justify-center h-[60vh] text-center">
+          <h2 className="text-2xl font-display font-bold text-foreground mb-2">Email Not Found</h2>
+          <p className="text-muted-foreground mb-4">No email with ID "{params?.id}" was found.</p>
+          <button onClick={() => setLocation("/")} className="text-primary hover:underline text-sm">
+            Back to Dashboard
+          </button>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  const statusColor = cn(
+    "px-3 py-1 rounded-full text-xs font-semibold inline-block",
+    email.status === "Resolved" && "bg-emerald-500/20 text-emerald-400",
+    email.status === "Delayed" && "bg-destructive/20 text-destructive",
+    email.status === "In Progress" && "bg-blue-500/20 text-blue-400",
+    email.status === "Open" && "bg-yellow-500/20 text-yellow-400"
+  );
+
+  const priorityColor = cn(
+    "px-3 py-1 rounded-full text-xs font-semibold inline-block",
+    email.priority === "Critical" && "bg-red-500/20 text-red-400",
+    email.priority === "High" && "bg-orange-500/20 text-orange-400",
+    email.priority === "Medium" && "bg-blue-500/20 text-blue-400",
+    email.priority === "Low" && "bg-emerald-500/20 text-emerald-400"
+  );
+
+  const slaColor = cn(
+    "px-3 py-1 rounded-full text-xs font-semibold inline-block",
+    email.slaStatus === "On Track" && "bg-emerald-500/20 text-emerald-400",
+    email.slaStatus === "Warning" && "bg-yellow-500/20 text-yellow-400",
+    email.slaStatus === "At Risk" && "bg-orange-500/20 text-orange-400",
+    email.slaStatus === "Breached" && "bg-red-500/20 text-red-400"
+  );
+
+  return (
+    <AppLayout>
+      <div className="max-w-3xl mx-auto">
+        <button
+          onClick={() => setLocation("/")}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mb-6"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Dashboard
+        </button>
+
+        <div className="bg-card border border-border rounded-xl p-6 space-y-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span className="text-xs font-mono text-primary">{email.id}</span>
+              <h2 className="text-xl font-display font-bold text-foreground mt-1">{email.subject}</h2>
+            </div>
+            <span className={statusColor}>{email.status}</span>
+          </div>
+
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">Body Excerpt</span>
+            <p className="text-sm text-muted-foreground italic border-l-2 border-primary/30 pl-4">{email.aiSummary}</p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <Detail label="Sender" value={email.mailbox} />
+            <Detail label="Date" value={new Date(email.createdTime).toLocaleString()} />
+            <Detail label="Category" value={email.category} />
+            <Detail label="Type" value={email.type} />
+            <Detail label="Priority">
+              <span className={priorityColor}>{email.priority}</span>
+            </Detail>
+            <Detail label="Team" value={email.team} />
+            <Detail label="Owner" value={email.owner} />
+            <Detail label="SLA Status">
+              <span className={slaColor}>{email.slaStatus}</span>
+            </Detail>
+            <Detail label="Root Cause" value={email.rootCause} />
+            <Detail label="Delay" value={email.delayHours > 0 ? `${email.delayHours} hrs` : "None"} />
+            <Detail label="Last Action" value={new Date(email.lastActionTime).toLocaleString()} />
+          </div>
+        </div>
+      </div>
+    </AppLayout>
+  );
+}
+
+function Detail({ label, value, children }: { label: string; value?: string; children?: React.ReactNode }) {
+  return (
+    <div>
+      <span className="block text-xs text-muted-foreground mb-1">{label}</span>
+      {children || <span className="text-sm font-medium text-foreground">{value}</span>}
+    </div>
+  );
+}
