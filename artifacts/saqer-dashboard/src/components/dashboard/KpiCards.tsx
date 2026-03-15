@@ -21,7 +21,7 @@ export function KpiCards() {
     { label: "Delayed Emails", value: data.delayedEmails, change: data.delayedEmailsChange, invert: true },
     { label: "High Priority", value: data.highPriorityEmails, change: data.highPriorityEmailsChange, invert: true },
     { label: "At SLA Risk", value: data.emailsAtSlaRisk, change: data.emailsAtSlaRiskChange, invert: true },
-    { label: "Resolved Today", value: data.resolvedToday, change: data.resolvedTodayChange, invert: false },
+    { label: "Resolved", value: data.resolvedToday, change: data.resolvedTodayChange, invert: false },
     { label: "Escalated Cases", value: data.escalatedCases, change: data.escalatedCasesChange, invert: true },
     { label: "Avg Response (hrs)", value: data.avgResponseTimeHours, change: data.avgResponseTimeChange, invert: true },
   ];

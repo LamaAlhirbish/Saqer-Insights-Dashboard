@@ -142,10 +142,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <span className="text-sm text-muted-foreground hidden sm:block">Hi Sarah Jenkins</span>
             <button
               onClick={() => setLocation("/login")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+              className="flex items-center gap-1.5 p-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+              title="Logout"
             >
               <LogOut className="w-4 h-4" />
-              Logout
             </button>
           </div>
         </header>

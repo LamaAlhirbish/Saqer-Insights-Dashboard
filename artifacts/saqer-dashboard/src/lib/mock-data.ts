@@ -99,12 +99,34 @@ export const MOCK_KPIS: DashboardKpis = {
   avgResponseTimeChange: -15.5
 };
 
-export const MOCK_VOLUME_TREND: EmailVolumeTrendPoint[] = Array.from({ length: 14 }).map((_, i) => ({
-  date: new Date(Date.now() - (13 - i) * 86400000).toISOString().split('T')[0],
-  total: Math.floor(Math.random() * 500) + 1000,
-  support: Math.floor(Math.random() * 300) + 700,
-  nonSupport: Math.floor(Math.random() * 200) + 300,
-}));
+export const MOCK_VOLUME_TREND: EmailVolumeTrendPoint[] = Array.from({ length: 12 }).map((_, i) => {
+  const resolved = Math.floor(Math.random() * 60) + 40;
+  const open = Math.floor(Math.random() * 30) + 10;
+  const hour = 8 + i;
+  const label = `${hour % 12 || 12}:00 ${hour < 12 ? "AM" : "PM"}`;
+  return {
+    date: label,
+    total: resolved + open,
+    support: resolved,
+    nonSupport: open,
+    open,
+    resolved,
+  };
+});
+
+export interface EscalationItem {
+  name: string;
+  count: number;
+  color: string;
+}
+
+export const MOCK_ESCALATION: EscalationItem[] = [
+  { name: "Normal", count: 820, color: "hsl(217 91% 60%)" },
+  { name: "Section Manager", count: 245, color: "hsl(45 93% 55%)" },
+  { name: "Director", count: 98, color: "hsl(35 90% 55%)" },
+  { name: "GM", count: 42, color: "hsl(0 84% 60%)" },
+  { name: "VP", count: 14, color: "hsl(280 70% 55%)" },
+];
 
 export const MOCK_OPEN_VS_RESOLVED: OpenVsResolvedPoint[] = Array.from({ length: 14 }).map((_, i) => ({
   date: new Date(Date.now() - (13 - i) * 86400000).toISOString().split('T')[0],

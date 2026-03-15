@@ -12,10 +12,13 @@ export interface FilterValues {
   toDatetime: string;
 }
 
+export type XAxisMode = "hours" | "dates";
+
 interface FilterContextType {
   filters: FilterValues;
   setFilter: (key: keyof FilterValues, value: string) => void;
   isSubDayPeriod: boolean;
+  xAxisMode: XAxisMode;
 }
 
 const defaultFilters: FilterValues = {
@@ -49,8 +52,20 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     return false;
   }, [filters.dateRange, filters.fromDatetime, filters.toDatetime]);
 
+  const xAxisMode: XAxisMode = useMemo(() => {
+    if (filters.dateRange === "Today") return "hours";
+    if (filters.dateRange === "Last 7 Days" || filters.dateRange === "Last 30 Days") return "dates";
+    if (filters.dateRange === "Special Period" && filters.fromDatetime && filters.toDatetime) {
+      const from = new Date(filters.fromDatetime);
+      const to = new Date(filters.toDatetime);
+      const diffMs = to.getTime() - from.getTime();
+      return diffMs > 0 && diffMs <= 24 * 60 * 60 * 1000 ? "hours" : "dates";
+    }
+    return "hours";
+  }, [filters.dateRange, filters.fromDatetime, filters.toDatetime]);
+
   return (
-    <FilterContext.Provider value={{ filters, setFilter, isSubDayPeriod }}>
+    <FilterContext.Provider value={{ filters, setFilter, isSubDayPeriod, xAxisMode }}>
       {children}
     </FilterContext.Provider>
   );

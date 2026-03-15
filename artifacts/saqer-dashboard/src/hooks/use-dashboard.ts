@@ -9,7 +9,8 @@ import {
   useGetTopIssueCategories,
   useGetRootCauseDistribution,
   useGetEmailRecords,
-  useGetAiInsights
+  useGetAiInsights,
+  type EmailVolumeTrendPoint
 } from "@workspace/api-client-react";
 
 import {
@@ -22,11 +23,14 @@ import {
   MOCK_SLA,
   MOCK_ROOT_CAUSE,
   MOCK_EMAILS,
-  MOCK_AI_INSIGHTS
+  MOCK_AI_INSIGHTS,
+  MOCK_ESCALATION,
+  type EscalationItem
 } from "@/lib/mock-data";
 
 import { useFilters } from "@/contexts/FilterContext";
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 const REFETCH_INTERVAL = 5 * 60 * 1000;
 
@@ -75,7 +79,15 @@ export function useVolumeTrend() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["volume-trend", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/email-volume-trend", qs), { signal }).then((r) => r.json()),
+        fetch(appendQuery("/api/dashboard/email-volume-trend", qs), { signal })
+          .then((r) => r.json())
+          .then((points: EmailVolumeTrendPoint[]) =>
+            points.map((p) => ({
+              ...p,
+              open: (p as Record<string, unknown>).open ?? p.nonSupport ?? 0,
+              resolved: (p as Record<string, unknown>).resolved ?? p.support ?? 0,
+            }))
+          ),
     },
   });
 }
@@ -194,5 +206,16 @@ export function useAiInsightsData() {
       queryFn: ({ signal }) =>
         fetch(appendQuery("/api/dashboard/ai-insights", qs), { signal }).then((r) => r.json()),
     },
+  });
+}
+
+export function useEmailsByEscalation() {
+  const qs = useFilterQueryString();
+  return useQuery<EscalationItem[]>({
+    placeholderData: MOCK_ESCALATION,
+    refetchInterval: REFETCH_INTERVAL,
+    queryKey: ["emails-by-escalation", qs],
+    queryFn: ({ signal }) =>
+      fetch(appendQuery("/api/dashboard/emails-by-escalation", qs), { signal }).then((r) => r.json()),
   });
 }
