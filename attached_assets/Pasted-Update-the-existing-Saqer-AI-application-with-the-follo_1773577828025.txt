@@ -1,0 +1,97 @@
+Update the existing Saqer AI application with the following changes only. Do not rebuild everything from scratch. Keep the current design direction and existing dashboard, but extend it with these new pages, behaviors, and enhancements.
+
+1. Header navigation behavior
+- When the user clicks on the Saqer AI Dashboard title or the Saqer AI logo, redirect to the main page
+
+2. Main page
+Create a main page that contains one card for each team/system:
+- CRM
+- APIM
+- ePayment
+
+3. Main page card purpose
+Each card should show high-level statistics that help management understand the general performance of each team at a quick glance
+
+Each card should include clear summary indicators such as:
+- Total Emails
+- Open Emails
+- Delayed Emails
+- High Priority Emails
+- Emails at SLA Risk
+- Resolved Emails
+- Escalated Emails
+- Average Response Time
+- SLA Health indicator
+- Overall system/team status
+
+4. Main page card sorting
+Arrange the cards dynamically based on the overall system/team situation:
+- The most critical team/system that needs attention and support should appear first
+- The most stable team/system with better KPI and SLA performance should appear last
+
+5. Card click behavior
+- When the user clicks on a team card, open the existing dashboard page
+- Automatically set the dashboard filter to the selected team name
+- Example:
+  - Clicking CRM opens the dashboard with Team = CRM selected automatically
+  - Clicking APIM opens the dashboard with Team = APIM selected automatically
+  - Clicking ePayment opens the dashboard with Team = ePayment selected automatically
+
+6. Responsive design
+- The application must be fully responsive
+- The dashboard and main page must adapt smoothly to all screen sizes
+- It should work well when the screen becomes smaller or larger
+- Maintain clean alignment, spacing, and readability on desktop, laptop, tablet, and large screens
+
+7. Arabic language support
+- The dashboard and email pages must support Arabic content correctly
+- Arabic text should display properly in tables, cards, filters, and detail pages
+- The UI should handle both Arabic and English emails cleanly
+- Make sure layout and typography remain readable with mixed Arabic and English content
+
+8. Email details page changes
+In the email details page, remove these fields:
+- Type
+- Owner
+- Root Cause
+
+Add this new field:
+- Escalation Level
+
+Escalation Level values can include:
+- GM
+- Director
+- VP
+- Section Manager
+
+9. Email journey flow chart
+Add a flow chart or journey view on the email details page that shows the full email journey
+
+This flow chart should clearly show:
+- Which teams handled the email
+- The order of movement between teams
+- How long each team or user took to reply
+- How long the email stayed pending in each team
+- The status of the email at each step
+- Whether the email is moving normally or getting stuck between teams
+
+10. Delay analysis purpose
+The journey flow should help management understand:
+- Where the delay happened
+- Which team is responsible for the biggest delay
+- Whether the delay is caused by waiting, reassignment, or slow response
+- Which part of the process is creating the main bottleneck
+
+11. Design requirements
+- Keep the white background
+- Keep STC brand colors
+- Keep the modern 2026 enterprise design style
+- Make the main page and dashboard look premium, clean, and executive-friendly
+- Keep cards, charts, and flow visualization elegant and practical
+- Make sure the flow chart is easy to read and useful for management, not overly technical
+
+Important:
+- Keep the existing dashboard and existing features as much as possible
+- Add these enhancements on top of the current implementation
+- Maintain a smooth, modern, production-ready experience
+- Focus on clarity, usability, responsiveness, and management visibility
