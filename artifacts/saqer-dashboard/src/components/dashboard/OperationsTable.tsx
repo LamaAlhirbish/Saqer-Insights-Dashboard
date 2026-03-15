@@ -1,5 +1,5 @@
-import { useState } from "react";
 import { useEmailRecords } from "@/hooks/use-dashboard";
+import { useLocation } from "wouter";
 import { 
   createColumnHelper, 
   flexRender, 
@@ -37,8 +37,8 @@ const columns = [
     header: 'Subject & Summary',
     cell: info => (
       <div className="flex flex-col min-w-[250px] max-w-[400px]">
-        <span className="font-medium text-sm text-foreground truncate">{info.getValue()}</span>
-        <span className="text-xs text-muted-foreground line-clamp-1">{info.row.original.aiSummary}</span>
+        <span className="font-medium text-sm text-foreground truncate" dir="auto">{info.getValue()}</span>
+        <span className="text-xs text-muted-foreground line-clamp-1" dir="auto">{info.row.original.aiSummary}</span>
       </div>
     ),
   }),
@@ -98,6 +98,7 @@ const columns = [
 
 export function OperationsTable() {
   const { data = [] } = useEmailRecords();
+  const [, setLocation] = useLocation();
   
   const table = useReactTable({
     data,
@@ -128,7 +129,11 @@ export function OperationsTable() {
           </thead>
           <tbody className="divide-y divide-border">
             {table.getRowModel().rows.map(row => (
-              <tr key={row.id} className="hover:bg-muted/30 transition-colors group">
+              <tr
+                key={row.id}
+                className="hover:bg-muted/30 transition-colors group cursor-pointer"
+                onClick={() => setLocation(`/email/${row.original.id}`)}
+              >
                 {row.getVisibleCells().map(cell => (
                   <td key={cell.id} className="px-4 py-3 align-middle">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

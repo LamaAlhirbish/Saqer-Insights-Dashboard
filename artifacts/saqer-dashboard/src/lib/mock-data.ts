@@ -11,6 +11,75 @@ import {
   AiInsights 
 } from "@workspace/api-client-react";
 
+export interface JourneyStep {
+  team: string;
+  action: string;
+  durationHours: number;
+  pendingHours: number;
+  status: "Completed" | "In Progress" | "Pending" | "Delayed";
+}
+
+export interface ExtendedEmailRecord extends EmailRecord {
+  escalationLevel: "GM" | "Director" | "VP" | "Section Manager";
+  journey: JourneyStep[];
+}
+
+export interface TeamSummary {
+  teamName: string;
+  totalEmails: number;
+  openEmails: number;
+  delayedEmails: number;
+  highPriorityEmails: number;
+  emailsAtSlaRisk: number;
+  resolvedEmails: number;
+  escalatedEmails: number;
+  avgResponseTimeHours: number;
+  slaHealth: "Good" | "Warning" | "Critical";
+  overallStatus: "Stable" | "Needs Attention" | "Critical";
+}
+
+export const MOCK_TEAM_SUMMARIES: TeamSummary[] = [
+  {
+    teamName: "CRM",
+    totalEmails: 487,
+    openEmails: 124,
+    delayedEmails: 32,
+    highPriorityEmails: 56,
+    emailsAtSlaRisk: 18,
+    resolvedEmails: 363,
+    escalatedEmails: 7,
+    avgResponseTimeHours: 2.4,
+    slaHealth: "Warning",
+    overallStatus: "Needs Attention",
+  },
+  {
+    teamName: "APIM",
+    totalEmails: 523,
+    openEmails: 98,
+    delayedEmails: 12,
+    highPriorityEmails: 34,
+    emailsAtSlaRisk: 8,
+    resolvedEmails: 425,
+    escalatedEmails: 3,
+    avgResponseTimeHours: 1.2,
+    slaHealth: "Good",
+    overallStatus: "Stable",
+  },
+  {
+    teamName: "ePayment",
+    totalEmails: 442,
+    openEmails: 120,
+    delayedEmails: 20,
+    highPriorityEmails: 38,
+    emailsAtSlaRisk: 16,
+    resolvedEmails: 322,
+    escalatedEmails: 4,
+    avgResponseTimeHours: 1.9,
+    slaHealth: "Warning",
+    overallStatus: "Needs Attention",
+  },
+];
+
 export const MOCK_KPIS: DashboardKpis = {
   totalEmailsToday: 1452,
   openEmails: 342,
@@ -59,11 +128,9 @@ export const MOCK_PRIORITY: PriorityCount[] = [
 ];
 
 export const MOCK_TEAMS: TeamCount[] = [
-  { team: "L1 Support", count: 450, resolved: 380 },
-  { team: "L2 Support", count: 180, resolved: 140 },
-  { team: "Billing", count: 120, resolved: 110 },
-  { team: "Technical", count: 85, resolved: 65 },
-  { team: "Account Mgmt", count: 60, resolved: 55 },
+  { team: "CRM", count: 487, resolved: 363 },
+  { team: "APIM", count: 523, resolved: 425 },
+  { team: "ePayment", count: 442, resolved: 322 },
 ];
 
 export const MOCK_SLA: SlaDistributionItem[] = [
@@ -79,7 +146,7 @@ export const MOCK_ROOT_CAUSE: RootCauseItem[] = [
   { cause: "Payment Gateway", count: 15 },
 ];
 
-export const MOCK_EMAILS: EmailRecord[] = [
+export const MOCK_EMAILS: ExtendedEmailRecord[] = [
   {
     id: "EM-9421",
     subject: "Urgent: Cannot access CRM dashboard after update",
@@ -88,7 +155,7 @@ export const MOCK_EMAILS: EmailRecord[] = [
     type: "Complaint",
     priority: "Critical",
     owner: "Sarah J.",
-    team: "L2 Support",
+    team: "CRM",
     status: "Delayed",
     slaStatus: "At Risk",
     delayHours: 4.5,
@@ -96,6 +163,13 @@ export const MOCK_EMAILS: EmailRecord[] = [
     createdTime: "2024-05-14T08:22:00Z",
     lastActionTime: "2024-05-14T09:00:00Z",
     mailbox: "support@enterprise.com",
+    escalationLevel: "VP",
+    journey: [
+      { team: "CRM", action: "Received & triaged", durationHours: 0.3, pendingHours: 0, status: "Completed" },
+      { team: "CRM", action: "Initial investigation", durationHours: 1.0, pendingHours: 0.5, status: "Completed" },
+      { team: "APIM", action: "API diagnostics escalated", durationHours: 1.5, pendingHours: 2.0, status: "Delayed" },
+      { team: "CRM", action: "Awaiting fix deployment", durationHours: 0, pendingHours: 0.7, status: "In Progress" },
+    ],
   },
   {
     id: "EM-9422",
@@ -105,7 +179,7 @@ export const MOCK_EMAILS: EmailRecord[] = [
     type: "Issue",
     priority: "High",
     owner: "Michael T.",
-    team: "Billing",
+    team: "ePayment",
     status: "In Progress",
     slaStatus: "Warning",
     delayHours: 1.2,
@@ -113,16 +187,22 @@ export const MOCK_EMAILS: EmailRecord[] = [
     createdTime: "2024-05-14T09:15:00Z",
     lastActionTime: "2024-05-14T10:10:00Z",
     mailbox: "billing@enterprise.com",
+    escalationLevel: "Section Manager",
+    journey: [
+      { team: "ePayment", action: "Received & classified", durationHours: 0.2, pendingHours: 0, status: "Completed" },
+      { team: "ePayment", action: "Gateway token validation", durationHours: 0.8, pendingHours: 0.3, status: "Completed" },
+      { team: "APIM", action: "Auth service review", durationHours: 0.5, pendingHours: 0, status: "In Progress" },
+    ],
   },
   {
     id: "EM-9423",
-    subject: "Need bulk export of Q1 analytics",
-    aiSummary: "Requesting manual export of Q1 data. Standard procedure, no blockages.",
+    subject: "طلب تصدير بيانات الربع الأول",
+    aiSummary: "طلب تصدير يدوي لبيانات الربع الأول. إجراء قياسي، بدون عوائق.",
     category: "General Request",
     type: "Request",
     priority: "Low",
     owner: "Unassigned",
-    team: "L1 Support",
+    team: "CRM",
     status: "Open",
     slaStatus: "On Track",
     delayHours: 0,
@@ -130,16 +210,21 @@ export const MOCK_EMAILS: EmailRecord[] = [
     createdTime: "2024-05-14T10:05:00Z",
     lastActionTime: "2024-05-14T10:05:00Z",
     mailbox: "support@enterprise.com",
+    escalationLevel: "Section Manager",
+    journey: [
+      { team: "CRM", action: "Received & queued", durationHours: 0.1, pendingHours: 0, status: "Completed" },
+      { team: "CRM", action: "Awaiting assignment", durationHours: 0, pendingHours: 0, status: "Pending" },
+    ],
   },
   {
     id: "EM-9424",
-    subject: "System extremely slow today",
-    aiSummary: "General performance complaint matching recent API outage pattern.",
+    subject: "النظام بطيء جداً اليوم",
+    aiSummary: "شكوى أداء عامة تتطابق مع نمط انقطاع API الأخير.",
     category: "System Performance",
     type: "Issue",
     priority: "High",
     owner: "Alex W.",
-    team: "Technical",
+    team: "APIM",
     status: "Resolved",
     slaStatus: "On Track",
     delayHours: 0,
@@ -147,16 +232,22 @@ export const MOCK_EMAILS: EmailRecord[] = [
     createdTime: "2024-05-14T07:30:00Z",
     lastActionTime: "2024-05-14T08:15:00Z",
     mailbox: "support@enterprise.com",
+    escalationLevel: "Director",
+    journey: [
+      { team: "APIM", action: "Auto-classified by AI", durationHours: 0.1, pendingHours: 0, status: "Completed" },
+      { team: "APIM", action: "Root cause identified", durationHours: 0.3, pendingHours: 0, status: "Completed" },
+      { team: "APIM", action: "Fix applied & verified", durationHours: 0.4, pendingHours: 0, status: "Completed" },
+    ],
   },
   {
     id: "EM-9425",
-    subject: "Escalation: Account suspended without reason",
-    aiSummary: "High profile client account suspended automatically. High risk of churn.",
+    subject: "تصعيد: تم تعليق الحساب بدون سبب",
+    aiSummary: "تم تعليق حساب عميل رفيع المستوى تلقائياً. خطر كبير لفقدان العميل.",
     category: "Account Access",
     type: "Complaint",
     priority: "Critical",
     owner: "Elena M.",
-    team: "Account Mgmt",
+    team: "ePayment",
     status: "Delayed",
     slaStatus: "Breached",
     delayHours: 8.5,
@@ -164,6 +255,13 @@ export const MOCK_EMAILS: EmailRecord[] = [
     createdTime: "2024-05-13T22:10:00Z",
     lastActionTime: "2024-05-14T01:00:00Z",
     mailbox: "vip-support@enterprise.com",
+    escalationLevel: "GM",
+    journey: [
+      { team: "ePayment", action: "Fraud alert triggered", durationHours: 0.1, pendingHours: 0, status: "Completed" },
+      { team: "ePayment", action: "Account review", durationHours: 1.0, pendingHours: 3.0, status: "Completed" },
+      { team: "CRM", action: "VIP client escalation", durationHours: 0.5, pendingHours: 4.0, status: "Delayed" },
+      { team: "ePayment", action: "Awaiting GM approval", durationHours: 0, pendingHours: 0, status: "Pending" },
+    ],
   }
 ];
 

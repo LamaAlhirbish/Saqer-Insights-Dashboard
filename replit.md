@@ -91,6 +91,24 @@ Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used b
 
 Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
 
+### `artifacts/saqer-dashboard` (`@workspace/saqer-dashboard`)
+
+React + Vite dashboard for Saqer AI mailbox management. Uses Tailwind CSS, Framer Motion, and TanStack Table/Query.
+
+- **Pages**:
+  - `/` — Team Overview page (`src/pages/Overview.tsx`) — shows 3 team cards (CRM, APIM, ePayment) sorted by criticality
+  - `/dashboard` — Main dashboard (`src/pages/Dashboard.tsx`) — KPI cards, charts, operations table, AI insights
+  - `/email/:id` — Email detail (`src/pages/EmailDetail.tsx`) — metadata grid with Escalation Level field + Email Journey flow chart
+  - `/login` — Login page
+- **Key files**:
+  - `src/lib/mock-data.ts` — All mock data including `TeamSummary`, `ExtendedEmailRecord` (with `escalationLevel` and `journey` fields)
+  - `src/contexts/FilterContext.tsx` — Global filter state (team, category, priority, etc.)
+  - `src/components/layout/AppLayout.tsx` — Header with clickable logo/title (navigates to `/`), filter bar, search
+  - `src/components/email/EmailJourney.tsx` — Horizontal/vertical flow chart for email journey steps with bottleneck detection
+  - `src/components/dashboard/OperationsTable.tsx` — Email operations table with clickable rows and `dir="auto"` for Arabic text
+- **Arabic support**: Uses `dir="auto"` on text cells and explicit RTL detection for Arabic content in email detail
+- **Responsive**: Uses Tailwind responsive prefixes; cards stack vertically on mobile, filter bar wraps, journey chart switches to vertical layout
+
 ### `scripts` (`@workspace/scripts`)
 
 Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.

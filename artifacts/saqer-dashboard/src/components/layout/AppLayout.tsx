@@ -69,9 +69,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <img 
               src={`${import.meta.env.BASE_URL}images/logo.png`} 
               alt="Saqer AI" 
-              className="h-8 w-8 rounded-md shadow-lg shadow-black/20"
+              className="h-8 w-8 rounded-md shadow-lg shadow-black/20 cursor-pointer"
+              onClick={() => setLocation("/")}
             />
-            <h1 className="font-display font-bold text-lg text-foreground">Saqer AI Dashboard</h1>
+            <h1
+              className="font-display font-bold text-lg text-foreground cursor-pointer hover:text-primary transition-colors"
+              onClick={() => setLocation("/")}
+            >Saqer AI Dashboard</h1>
             <div className="h-4 w-px bg-border hidden sm:block"></div>
             <span className="text-sm text-muted-foreground hidden sm:block">
               {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -123,8 +127,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           email.status === "Open" && "bg-yellow-500/20 text-yellow-400"
                         )}>{email.status}</span>
                       </div>
-                      <p className="text-sm text-foreground truncate">{email.subject}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{email.mailbox}</p>
+                      <p className="text-sm text-foreground truncate" dir="auto">{email.subject}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5" dir="auto">{email.mailbox}</p>
                     </button>
                   ))}
                 </div>
