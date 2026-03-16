@@ -13,6 +13,7 @@ import {
   GetAiInsightsResponse,
 } from "@workspace/api-zod";
 import { pool } from "@workspace/db";
+import type { Request } from "express";
 
 const router: IRouter = Router();
 
@@ -22,10 +23,17 @@ interface FilterParams {
   paramIdx: number;
 }
 
-function buildDashboardFilters(query: Record<string, unknown>): FilterParams {
+function buildDashboardFilters(query: Record<string, unknown>, req?: Request): FilterParams {
   const conditions: string[] = [];
   const params: unknown[] = [];
   let paramIdx = 1;
+
+  if (req?.user && !req.user.isAdmin && req.user.authorizedTeamIds.length > 0) {
+    conditions.push(`er.team_id = ANY($${paramIdx++})`);
+    params.push(req.user.authorizedTeamIds);
+  } else if (req?.user && !req.user.isAdmin && req.user.authorizedTeamIds.length === 0) {
+    conditions.push(`1 = 0`);
+  }
 
   if (query.team && query.team !== "all") {
     conditions.push(`t.name = $${paramIdx++}`);
@@ -188,7 +196,8 @@ router.get("/kpis", async (req, res) => {
       (query.status && query.status !== "all") ||
       (query.slaStatus && query.slaStatus !== "all");
 
-    if (!hasEntityFilters) {
+    const isAdmin = !req.user || req.user.isAdmin;
+    if (!hasEntityFilters && isAdmin) {
       const dp = getKpiDateParamsAsValues(query);
       const result = await pool.query(
         `SELECT * FROM fn_dashboard_kpis($1, $2, $3, $4)`,
@@ -219,13 +228,20 @@ router.get("/kpis", async (req, res) => {
         0
       ) AS avg_response_time_hours
     `;
-    const filters = buildDashboardFilters(query);
+    const filters = buildDashboardFilters(query, req);
     const curParamCount = filters.params.length;
 
     const prevDateConditions = getPreviousPeriodDateConditions(query);
     const prevConditions: string[] = [];
     const prevParams: unknown[] = [];
     let prevIdx = curParamCount + 1;
+
+    if (req.user && !req.user.isAdmin && req.user.authorizedTeamIds.length > 0) {
+      prevConditions.push(`er.team_id = ANY($${prevIdx++})`);
+      prevParams.push(req.user.authorizedTeamIds);
+    } else if (req.user && !req.user.isAdmin && req.user.authorizedTeamIds.length === 0) {
+      prevConditions.push(`1 = 0`);
+    }
 
     if (query.team && query.team !== "all") {
       prevConditions.push(`t.name = $${prevIdx++}`);
@@ -292,7 +308,7 @@ router.get("/kpis", async (req, res) => {
 router.get("/email-volume-trend", async (req, res) => {
   try {
     const query = req.query as Record<string, unknown>;
-    const filters = buildDashboardFilters(query);
+    const filters = buildDashboardFilters(query, req);
     const wc = whereClause(filters.conditions);
 
     if (isSubDayPeriod(query)) {
@@ -368,7 +384,7 @@ router.get("/email-volume-trend", async (req, res) => {
 
 router.get("/open-vs-resolved", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const wc = whereClause(filters.conditions);
 
     const result = await pool.query(
@@ -407,7 +423,7 @@ router.get("/open-vs-resolved", async (req, res) => {
 
 router.get("/delayed-by-category", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const extraConditions = [...filters.conditions];
     extraConditions.push(`(es.name = 'Delayed' OR CAST(er.delay_hours AS numeric) > 2)`);
     const wc = whereClause(extraConditions);
@@ -449,7 +465,7 @@ const ESCALATION_COLORS: Record<string, string> = {
 router.get("/emails-by-escalation", async (req, res) => {
   try {
     const query = req.query as Record<string, unknown>;
-    const filters = buildDashboardFilters(query);
+    const filters = buildDashboardFilters(query, req);
     const wc = whereClause(filters.conditions);
 
     const result = await pool.query(
@@ -486,7 +502,7 @@ router.get("/emails-by-escalation", async (req, res) => {
 
 router.get("/emails-by-priority", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const wc = whereClause(filters.conditions);
 
     const result = await pool.query(
@@ -521,7 +537,7 @@ router.get("/emails-by-priority", async (req, res) => {
 
 router.get("/emails-by-team", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const wc = whereClause(filters.conditions);
 
     const result = await pool.query(
@@ -559,7 +575,7 @@ router.get("/emails-by-team", async (req, res) => {
 
 router.get("/sla-distribution", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const wc = whereClause(filters.conditions);
 
     const result = await pool.query(
@@ -594,7 +610,7 @@ router.get("/sla-distribution", async (req, res) => {
 
 router.get("/top-issue-categories", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const wc = whereClause(filters.conditions);
 
     const result = await pool.query(
@@ -628,7 +644,7 @@ router.get("/top-issue-categories", async (req, res) => {
 
 router.get("/root-cause-distribution", async (req, res) => {
   try {
-    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>, req);
     const extraConditions = [...filters.conditions];
     extraConditions.push(`er.root_cause IS NOT NULL`);
     extraConditions.push(`er.root_cause != 'N/A'`);
@@ -666,7 +682,7 @@ router.get("/root-cause-distribution", async (req, res) => {
 router.get("/emails", async (req, res) => {
   try {
     const query = req.query as Record<string, unknown>;
-    const filters = buildDashboardFilters(query);
+    const filters = buildDashboardFilters(query, req);
     let { conditions, params, paramIdx } = filters;
 
     const { owner, mailbox } = req.query;
@@ -738,22 +754,62 @@ router.get("/emails", async (req, res) => {
   }
 });
 
-router.get("/ai-insights", async (_req, res) => {
+router.get("/ai-insights", async (req, res) => {
   try {
-    const needsAttention = await pool.query(`
-      SELECT ref_code, subject, sla_status, delay_hours, team
-      FROM v_needs_attention
-      ORDER BY CAST(delay_hours AS numeric) DESC
-      LIMIT 5
-    `);
+    const user = req.user;
+    const isAdmin = !user || user.isAdmin;
+    const teamIds = user?.authorizedTeamIds ?? [];
 
-    const delayedCats = await pool.query(`
-      SELECT category, count FROM v_delayed_by_category ORDER BY count DESC LIMIT 3
-    `);
+    let needsAttention;
+    let delayedCats;
+    let teamBacklog;
 
-    const teamBacklog = await pool.query(`
-      SELECT team_name, open_count FROM v_team_overview ORDER BY open_count DESC LIMIT 3
-    `);
+    if (isAdmin) {
+      needsAttention = await pool.query(`
+        SELECT ref_code, subject, sla_status, delay_hours, team
+        FROM v_needs_attention
+        ORDER BY CAST(delay_hours AS numeric) DESC
+        LIMIT 5
+      `);
+      delayedCats = await pool.query(`
+        SELECT category, count FROM v_delayed_by_category ORDER BY count DESC LIMIT 3
+      `);
+      teamBacklog = await pool.query(`
+        SELECT team_name, open_count FROM v_team_overview ORDER BY open_count DESC LIMIT 3
+      `);
+    } else if (teamIds.length > 0) {
+      needsAttention = await pool.query(`
+        SELECT er.ref_code, er.subject, COALESCE(sl.name,'') AS sla_status,
+               COALESCE(CAST(er.delay_hours AS text),'0') AS delay_hours, COALESCE(t.name,'') AS team
+        FROM email_records er
+        LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+        LEFT JOIN teams t ON er.team_id = t.id
+        LEFT JOIN email_statuses es ON er.status_id = es.id
+        WHERE er.team_id = ANY($1) AND es.name != 'Resolved'
+        ORDER BY CAST(er.delay_hours AS numeric) DESC NULLS LAST
+        LIMIT 5
+      `, [teamIds]);
+      delayedCats = await pool.query(`
+        SELECT c.name AS category, COUNT(er.id) AS count
+        FROM email_records er
+        JOIN categories c ON er.category_id = c.id
+        LEFT JOIN email_statuses es ON er.status_id = es.id
+        WHERE er.team_id = ANY($1) AND (es.name = 'Delayed' OR CAST(er.delay_hours AS numeric) > 2)
+        GROUP BY c.name ORDER BY count DESC LIMIT 3
+      `, [teamIds]);
+      teamBacklog = await pool.query(`
+        SELECT t.name AS team_name, COUNT(er.id) FILTER (WHERE es.name IN ('Open','In Progress')) AS open_count
+        FROM email_records er
+        JOIN teams t ON er.team_id = t.id
+        LEFT JOIN email_statuses es ON er.status_id = es.id
+        WHERE er.team_id = ANY($1)
+        GROUP BY t.name ORDER BY open_count DESC LIMIT 3
+      `, [teamIds]);
+    } else {
+      needsAttention = { rows: [] };
+      delayedCats = { rows: [] };
+      teamBacklog = { rows: [] };
+    }
 
     const data = GetAiInsightsResponse.parse({
       mainBottleneck:

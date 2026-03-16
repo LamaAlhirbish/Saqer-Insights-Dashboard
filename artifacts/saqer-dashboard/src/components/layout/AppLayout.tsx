@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect, useRef } from "react";
+import { ReactNode, useState, useEffect, useRef, useMemo } from "react";
 import { useLocation } from "wouter";
 import { 
   Search,
@@ -10,6 +10,7 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { MOCK_EMAILS } from "@/lib/mock-data";
 import { useFilters } from "@/contexts/FilterContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -22,6 +23,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [showDropdown, setShowDropdown] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
   const { filters, setFilter } = useFilters();
+  const { user, logout } = useAuth();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -51,10 +53,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
       )
     : [];
 
+  const allTeams = ["CRM", "APIM", "ePayment"];
+  const visibleTeams = useMemo(() => {
+    if (!user || user.isAdmin) return allTeams;
+    return allTeams.filter((t) => user.authorizedTeamNames.includes(t));
+  }, [user]);
+
   const filterDefs = [
     { label: "Date Range", key: "dateRange" as const, options: ["Today", "Last 7 Days", "Last 30 Days", "Special Period"] },
     { label: "Department", key: "department" as const, options: ["CUSO"], locked: true },
-    { label: "Team", key: "team" as const, options: ["All Teams", "CRM", "APIM", "ePayment"] },
+    { label: "Team", key: "team" as const, options: ["All Teams", ...visibleTeams] },
     { label: "Category", key: "category" as const, options: ["All Categories", "CRM Integration", "Payment", "Account"] },
     { label: "Priority", key: "priority" as const, options: ["All Priorities", "Critical", "High", "Medium", "Low"] },
     { label: "Status", key: "status" as const, options: ["All Statuses", "Open", "Delayed", "Resolved"] },
@@ -139,9 +147,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </div>
               )}
             </div>
-            <span className="text-sm text-muted-foreground hidden sm:block">Hi Sarah Jenkins</span>
+            <span className="text-sm text-muted-foreground hidden sm:block">Hi {user?.fullName || "User"}</span>
             <button
-              onClick={() => setLocation("/login")}
+              onClick={async () => { await logout(); setLocation("/login"); }}
               className="flex items-center gap-1.5 p-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
               title="Logout"
             >

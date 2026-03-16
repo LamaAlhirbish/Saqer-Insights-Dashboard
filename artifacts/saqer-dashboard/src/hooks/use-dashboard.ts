@@ -58,6 +58,10 @@ function appendQuery(baseUrl: string, qs: string): string {
   return `${baseUrl}?${qs}`;
 }
 
+function authFetch(url: string, opts?: RequestInit) {
+  return fetch(url, { ...opts, credentials: "include" });
+}
+
 export function useDashboardKpis() {
   const qs = useFilterQueryString();
   return useGetDashboardKpis({
@@ -66,7 +70,7 @@ export function useDashboardKpis() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["dashboard-kpis", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/kpis", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/kpis", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -79,7 +83,7 @@ export function useVolumeTrend() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["volume-trend", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/email-volume-trend", qs), { signal })
+        authFetch(appendQuery("/api/dashboard/email-volume-trend", qs), { signal })
           .then((r) => r.json())
           .then((points: EmailVolumeTrendPoint[]) =>
             points.map((p) => ({
@@ -100,7 +104,7 @@ export function useOpenVsResolved() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["open-vs-resolved", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/open-vs-resolved", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/open-vs-resolved", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -113,7 +117,7 @@ export function useDelayedByCategory() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["delayed-by-category", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/delayed-by-category", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/delayed-by-category", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -126,7 +130,7 @@ export function useEmailsByPriority() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["emails-by-priority", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/emails-by-priority", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/emails-by-priority", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -139,7 +143,7 @@ export function useEmailsByTeam() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["emails-by-team", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/emails-by-team", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/emails-by-team", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -152,7 +156,7 @@ export function useSlaDistribution() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["sla-distribution", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/sla-distribution", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/sla-distribution", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -165,7 +169,7 @@ export function useTopIssueCategories() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["top-issue-categories", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/top-issue-categories", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/top-issue-categories", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -178,7 +182,7 @@ export function useRootCauseDistribution() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["root-cause-distribution", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/root-cause-distribution", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/root-cause-distribution", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -191,7 +195,7 @@ export function useEmailRecords() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["email-records", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/emails", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/emails", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -204,7 +208,7 @@ export function useAiInsightsData() {
       refetchInterval: REFETCH_INTERVAL,
       queryKey: ["ai-insights", qs],
       queryFn: ({ signal }) =>
-        fetch(appendQuery("/api/dashboard/ai-insights", qs), { signal }).then((r) => r.json()),
+        authFetch(appendQuery("/api/dashboard/ai-insights", qs), { signal }).then((r) => r.json()),
     },
   });
 }
@@ -216,6 +220,6 @@ export function useEmailsByEscalation() {
     refetchInterval: REFETCH_INTERVAL,
     queryKey: ["emails-by-escalation", qs],
     queryFn: ({ signal }) =>
-      fetch(appendQuery("/api/dashboard/emails-by-escalation", qs), { signal }).then((r) => r.json()),
+      authFetch(appendQuery("/api/dashboard/emails-by-escalation", qs), { signal }).then((r) => r.json()),
   });
 }

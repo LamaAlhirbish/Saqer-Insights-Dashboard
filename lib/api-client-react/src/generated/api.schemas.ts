@@ -5,6 +5,47 @@
  * Saqer AI Mailbox Management API
  * OpenAPI spec version: 0.1.0
  */
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  fullName: string;
+  role: string;
+  isAdmin: boolean;
+  authorizedTeamIds: number[];
+  authorizedTeamNames: string[];
+  authorizedSectionIds: number[];
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface SuccessResponse {
+  success: boolean;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -131,28 +172,6 @@ export interface FilterOptions {
   priorities: LookupItemWithColor[];
   statuses: LookupItem[];
   slaLevels: LookupItemWithColor[];
-}
-
-export interface AuthUser {
-  id: number;
-  username: string;
-  email: string;
-  fullName?: string | null;
-  role: string;
-  isActive: boolean;
-}
-
-export interface ForgotPasswordRequest {
-  email: string;
-}
-
-export interface ResetPasswordRequest {
-  token: string;
-  newPassword: string;
-}
-
-export interface MessageResponse {
-  message: string;
 }
 
 export type GetEmailRecordsParams = {

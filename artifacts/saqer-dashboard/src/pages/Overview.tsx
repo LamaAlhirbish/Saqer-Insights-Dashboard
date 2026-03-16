@@ -1,7 +1,9 @@
+import { useMemo } from "react";
 import { useLocation } from "wouter";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { MOCK_TEAM_SUMMARIES, TeamSummary } from "@/lib/mock-data";
 import { useFilters } from "@/contexts/FilterContext";
+import { useAuth } from "@/contexts/AuthContext";
 import { motion } from "framer-motion";
 import {
   Mail,
@@ -36,10 +38,15 @@ const statusColors: Record<string, { bg: string; text: string }> = {
 export default function Overview() {
   const [, setLocation] = useLocation();
   const { setFilter } = useFilters();
+  const { user } = useAuth();
 
-  const sortedTeams = [...MOCK_TEAM_SUMMARIES].sort(
-    (a, b) => computeCriticalityScore(b) - computeCriticalityScore(a)
-  );
+  const sortedTeams = useMemo(() => {
+    let teams = [...MOCK_TEAM_SUMMARIES];
+    if (user && !user.isAdmin) {
+      teams = teams.filter((t) => user.authorizedTeamNames.includes(t.teamName));
+    }
+    return teams.sort((a, b) => computeCriticalityScore(b) - computeCriticalityScore(a));
+  }, [user]);
 
   const handleTeamClick = (teamName: string) => {
     setFilter("team", teamName);

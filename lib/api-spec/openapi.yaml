@@ -9,13 +9,109 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
   - name: dashboard
     description: Dashboard data operations
   - name: lookups
     description: Lookup data operations
-  - name: auth
-    description: Authentication operations
 paths:
+  /auth/login:
+    post:
+      operationId: authLogin
+      tags: [auth]
+      summary: Login with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/logout:
+    post:
+      operationId: authLogout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+  /auth/me:
+    get:
+      operationId: authMe
+      tags: [auth]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/forgot-password:
+    post:
+      operationId: authForgotPassword
+      tags: [auth]
+      summary: Request password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: Reset email sent if account exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+  /auth/reset-password:
+    post:
+      operationId: authResetPassword
+      tags: [auth]
+      summary: Reset password using token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "400":
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /healthz:
     get:
       operationId: healthCheck
@@ -287,58 +383,97 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FilterOptions"
-  /auth/me:
-    get:
-      operationId: getAuthMe
-      tags: [auth]
-      summary: Get current authenticated user
-      responses:
-        "200":
-          description: Current user info
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUser"
-        "401":
-          description: Not authenticated
-  /auth/forgot-password:
-    post:
-      operationId: postForgotPassword
-      tags: [auth]
-      summary: Request password reset email
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ForgotPasswordRequest"
-      responses:
-        "200":
-          description: Password reset email sent
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MessageResponse"
-  /auth/reset-password:
-    post:
-      operationId: postResetPassword
-      tags: [auth]
-      summary: Reset password with token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ResetPasswordRequest"
-      responses:
-        "200":
-          description: Password reset successful
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MessageResponse"
 components:
   schemas:
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - email
+        - password
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+      required:
+        - email
+    ResetPasswordRequest:
+      type: object
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+      required:
+        - token
+        - password
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        fullName:
+          type: string
+        role:
+          type: string
+        isAdmin:
+          type: boolean
+        authorizedTeamIds:
+          type: array
+          items:
+            type: integer
+        authorizedTeamNames:
+          type: array
+          items:
+            type: string
+        authorizedSectionIds:
+          type: array
+          items:
+            type: integer
+      required:
+        - id
+        - email
+        - fullName
+        - role
+        - isAdmin
+        - authorizedTeamIds
+        - authorizedTeamNames
+        - authorizedSectionIds
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/AuthUser"
+      required:
+        - user
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
     HealthStatus:
       type: object
       properties:
@@ -654,49 +789,3 @@ components:
         - id
         - name
         - color
-    AuthUser:
-      type: object
-      properties:
-        id:
-          type: integer
-        username:
-          type: string
-        email:
-          type: string
-        fullName:
-          type: string
-          nullable: true
-        role:
-          type: string
-        isActive:
-          type: boolean
-      required:
-        - id
-        - username
-        - email
-        - role
-        - isActive
-    ForgotPasswordRequest:
-      type: object
-      properties:
-        email:
-          type: string
-      required:
-        - email
-    ResetPasswordRequest:
-      type: object
-      properties:
-        token:
-          type: string
-        newPassword:
-          type: string
-      required:
-        - token
-        - newPassword
-    MessageResponse:
-      type: object
-      properties:
-        message:
-          type: string
-      required:
-        - message

@@ -5,12 +5,13 @@ const router: IRouter = Router();
 
 router.get("/teams", async (req, res) => {
   try {
-    const { userId } = req.query;
+    const user = req.user;
+    const isAdmin = !user || user.isAdmin;
 
     let query: string;
     let params: unknown[] = [];
 
-    if (userId) {
+    if (!isAdmin && user) {
       query = `
         SELECT t.id, t.name, t.mailbox_email AS "mailboxEmail", s.name AS "sectionName", t.section_id AS "sectionId"
         FROM teams t
@@ -18,7 +19,7 @@ router.get("/teams", async (req, res) => {
         JOIN user_team_access uta ON uta.team_id = t.id AND uta.user_id = $1
         ORDER BY t.name
       `;
-      params = [userId];
+      params = [user.id];
     } else {
       query = `
         SELECT t.id, t.name, t.mailbox_email AS "mailboxEmail", s.name AS "sectionName", t.section_id AS "sectionId"
@@ -38,19 +39,20 @@ router.get("/teams", async (req, res) => {
 
 router.get("/sections", async (req, res) => {
   try {
-    const { userId } = req.query;
+    const user = req.user;
+    const isAdmin = !user || user.isAdmin;
 
     let query: string;
     let params: unknown[] = [];
 
-    if (userId) {
+    if (!isAdmin && user) {
       query = `
         SELECT DISTINCT s.id, s.name
         FROM sections s
         JOIN user_team_access uta ON uta.section_id = s.id AND uta.user_id = $1
         ORDER BY s.name
       `;
-      params = [userId];
+      params = [user.id];
     } else {
       query = `SELECT id, name FROM sections ORDER BY name`;
     }
@@ -65,7 +67,8 @@ router.get("/sections", async (req, res) => {
 
 router.get("/filter-options", async (req, res) => {
   try {
-    const { userId } = req.query;
+    const user = req.user;
+    const isAdmin = !user || user.isAdmin;
 
     const baseQueries = [
       pool.query(`SELECT id, name FROM categories ORDER BY name`),
@@ -79,25 +82,28 @@ router.get("/filter-options", async (req, res) => {
     const [categoriesRes, prioritiesRes, statusesRes, slaRes] =
       await Promise.all(baseQueries);
 
-    const response: Record<string, unknown> = {
-      categories: categoriesRes.rows,
-      priorities: prioritiesRes.rows,
-      statuses: statusesRes.rows,
-      slaLevels: slaRes.rows,
-    };
-
-    if (userId) {
-      const teamsRes = await pool.query(
+    let teamsRes;
+    if (!isAdmin && user) {
+      teamsRes = await pool.query(
         `
         SELECT t.id, t.name
         FROM teams t
         JOIN user_team_access uta ON uta.team_id = t.id AND uta.user_id = $1
         ORDER BY t.name
         `,
-        [userId]
+        [user.id]
       );
-      response.teams = teamsRes.rows;
+    } else {
+      teamsRes = await pool.query(`SELECT id, name FROM teams ORDER BY name`);
     }
+
+    const response: Record<string, unknown> = {
+      categories: categoriesRes.rows,
+      priorities: prioritiesRes.rows,
+      statuses: statusesRes.rows,
+      slaLevels: slaRes.rows,
+      teams: teamsRes.rows,
+    };
 
     res.json(response);
   } catch (err) {

@@ -3,12 +3,13 @@ import healthRouter from "./health";
 import dashboardRouter from "./dashboard";
 import lookupsRouter from "./lookups";
 import authRouter from "./auth";
+import { authMiddleware } from "../middleware/auth";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
-router.use("/dashboard", dashboardRouter);
-router.use(lookupsRouter);
-router.use(authRouter);
+router.use("/auth", authRouter);
+router.use("/dashboard", authMiddleware, dashboardRouter);
+router.use(authMiddleware, lookupsRouter);
 
 export default router;

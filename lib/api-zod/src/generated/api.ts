@@ -8,6 +8,73 @@
 import * as zod from "zod";
 
 /**
+ * @summary Login with email and password
+ */
+export const AuthLoginBody = zod.object({
+  email: zod.string(),
+  password: zod.string(),
+});
+
+export const AuthLoginResponse = zod.object({
+  user: zod.object({
+    id: zod.number(),
+    email: zod.string(),
+    fullName: zod.string(),
+    role: zod.string(),
+    isAdmin: zod.boolean(),
+    authorizedTeamIds: zod.array(zod.number()),
+    authorizedTeamNames: zod.array(zod.string()),
+    authorizedSectionIds: zod.array(zod.number()),
+  }),
+});
+
+/**
+ * @summary Logout
+ */
+export const AuthLogoutResponse = zod.object({
+  success: zod.boolean(),
+});
+
+/**
+ * @summary Get current user profile
+ */
+export const AuthMeResponse = zod.object({
+  user: zod.object({
+    id: zod.number(),
+    email: zod.string(),
+    fullName: zod.string(),
+    role: zod.string(),
+    isAdmin: zod.boolean(),
+    authorizedTeamIds: zod.array(zod.number()),
+    authorizedTeamNames: zod.array(zod.string()),
+    authorizedSectionIds: zod.array(zod.number()),
+  }),
+});
+
+/**
+ * @summary Request password reset email
+ */
+export const AuthForgotPasswordBody = zod.object({
+  email: zod.string(),
+});
+
+export const AuthForgotPasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Reset password using token
+ */
+export const AuthResetPasswordBody = zod.object({
+  token: zod.string(),
+  password: zod.string(),
+});
+
+export const AuthResetPasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
  * Returns server health status
  * @summary Health check
  */
@@ -258,39 +325,4 @@ export const GetFilterOptionsResponse = zod.object({
       color: zod.string(),
     }),
   ),
-});
-
-/**
- * @summary Get current authenticated user
- */
-export const GetAuthMeResponse = zod.object({
-  id: zod.number(),
-  username: zod.string(),
-  email: zod.string(),
-  fullName: zod.string().nullish(),
-  role: zod.string(),
-  isActive: zod.boolean(),
-});
-
-/**
- * @summary Request password reset email
- */
-export const PostForgotPasswordBody = zod.object({
-  email: zod.string(),
-});
-
-export const PostForgotPasswordResponse = zod.object({
-  message: zod.string(),
-});
-
-/**
- * @summary Reset password with token
- */
-export const PostResetPasswordBody = zod.object({
-  token: zod.string(),
-  newPassword: zod.string(),
-});
-
-export const PostResetPasswordResponse = zod.object({
-  message: zod.string(),
 });

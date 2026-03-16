@@ -55,20 +55,31 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
+- App setup: `src/app.ts` — mounts CORS (with credentials), cookie-parser, JSON/urlencoded parsing, routes at `/api`
+- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health`; `src/routes/auth.ts` exposes auth endpoints
+- **Auth routes** (`/api/auth/*`):
+  - `POST /api/auth/login` — authenticates with bcrypt, returns JWT in HTTP-only cookie
+  - `POST /api/auth/logout` — clears auth cookie
+  - `GET /api/auth/me` — returns current user profile with authorized teams
+  - `POST /api/auth/forgot-password` — generates reset token, sends email (or logs link in dev)
+  - `POST /api/auth/reset-password` — validates token, updates password hash
+- **Auth middleware** (`src/middleware/auth.ts`): JWT verification, attaches `req.user` with `AuthUser` (id, email, fullName, role, isAdmin, authorizedTeamIds, authorizedTeamNames). Applied to all `/dashboard` routes.
+- **Security**: Password reset tokens are hashed (SHA-256) before storage; inactive accounts are rejected at login.
+- **Seed script** (`src/seed.ts`): Seeds sections, teams, users with bcrypt-hashed passwords, and team access. Run: `pnpm --filter @workspace/api-server exec tsx src/seed.ts`
+- Depends on: `@workspace/db`, `@workspace/api-zod`, `bcryptjs`, `jsonwebtoken`, `nodemailer`, `cookie-parser`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
 - `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+- Build bundles an allowlist of deps and externalizes the rest
+- **Environment variables**: `JWT_SECRET` (required in production), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `APP_URL`
 
 ### `lib/db` (`@workspace/db`)
 
 Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — all table definitions: sections, teams, escalation_levels, email_statuses, priorities, sla_levels, categories, email_groups, sla_email_groups, users, user_team_access, email_records, email_journey_steps
-- `src/seed.ts` — seeds initial lookup data and sample email records, creates a default admin user with a bcrypt-hashed password
+- `src/schema/index.ts` — all table definitions: sections, teams, escalation_levels, email_statuses, priorities, sla_levels, categories, email_groups, sla_email_groups, users, user_team_access, email_records, email_journey_steps, password_reset_tokens
+- **Table exports**: `users`, `teams`, `sections`, `userTeamAccess`, `passwordResetTokens`, `emailRecords`, `emailJourneySteps`, `escalationLevels`, `emailStatuses`, `priorities`, `slaLevels`, `categories`, `emailGroups`, `slaEmailGroups`
+- **Test accounts** (seeded): admin@saqer.ai/admin123 (admin, all teams), crm@saqer.ai/user123 (CRM only), apim@saqer.ai/user123 (APIM only)
 - `src/views.ts` — creates database views: v_team_overview, v_dashboard_kpis, v_email_volume_trend, v_emails_by_escalation, v_delayed_by_category, v_needs_attention, v_sla_warning
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
@@ -102,9 +113,13 @@ React + Vite dashboard for Saqer AI mailbox management. Uses Tailwind CSS, Frame
   - `/dashboard` — Main dashboard (`src/pages/Dashboard.tsx`) — KPI cards, charts, operations table, AI insights
   - `/email/:id` — Email detail (`src/pages/EmailDetail.tsx`) — metadata grid with Escalation Level field + Email Journey flow chart
   - `/login` — Login page
+  - `/forgot-password` — Forgot password page
+  - `/reset-password` — Reset password page (with token query param)
+- **Auth**: `src/contexts/AuthContext.tsx` provides `useAuth()` hook (user, login, logout, isLoading). `src/components/ProtectedRoute.tsx` redirects to `/login` if unauthenticated.
 - **Key files**:
   - `src/lib/mock-data.ts` — All mock data including `TeamSummary`, `ExtendedEmailRecord` (with `escalationLevel` and `journey` fields)
   - `src/contexts/FilterContext.tsx` — Global filter state (team, category, priority, etc.)
+  - `src/contexts/AuthContext.tsx` — Auth state, login/logout functions
   - `src/components/layout/AppLayout.tsx` — Header with clickable logo/title (navigates to `/`), filter bar, search
   - `src/components/email/EmailJourney.tsx` — Horizontal/vertical flow chart for email journey steps with bottleneck detection
   - `src/components/dashboard/OperationsTable.tsx` — Email operations table with clickable rows and `dir="auto"` for Arabic text

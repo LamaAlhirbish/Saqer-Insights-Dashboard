@@ -8,9 +8,11 @@
 
 export interface AuthUser {
   id: number;
-  username: string;
   email: string;
-  fullName?: string | null;
+  fullName: string;
   role: string;
-  isActive: boolean;
+  isAdmin: boolean;
+  authorizedTeamIds: number[];
+  authorizedTeamNames: string[];
+  authorizedSectionIds: number[];
 }
