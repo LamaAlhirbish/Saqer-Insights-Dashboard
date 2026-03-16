@@ -74,6 +74,18 @@ export const GetDelayedByCategoryResponse = zod.array(
 );
 
 /**
+ * @summary Get emails grouped by escalation level
+ */
+export const GetEmailsByEscalationResponseItem = zod.object({
+  name: zod.string(),
+  count: zod.number(),
+  color: zod.string(),
+});
+export const GetEmailsByEscalationResponse = zod.array(
+  GetEmailsByEscalationResponseItem,
+);
+
+/**
  * @summary Get emails by priority
  */
 export const GetEmailsByPriorityResponseItem = zod.object({
@@ -172,4 +184,113 @@ export const GetAiInsightsResponse = zod.object({
   likelyToEscalate: zod.array(zod.string()),
   suggestedFocusAreas: zod.array(zod.string()),
   lastUpdated: zod.string(),
+});
+
+/**
+ * @summary Get all teams
+ */
+export const GetTeamsQueryParams = zod.object({
+  userId: zod.coerce
+    .number()
+    .optional()
+    .describe("Optional user ID for privilege-aware filtering"),
+});
+
+export const GetTeamsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  mailboxEmail: zod.string().nullish(),
+  sectionName: zod.string(),
+  sectionId: zod.number(),
+});
+export const GetTeamsResponse = zod.array(GetTeamsResponseItem);
+
+/**
+ * @summary Get all sections
+ */
+export const GetSectionsQueryParams = zod.object({
+  userId: zod.coerce
+    .number()
+    .optional()
+    .describe("Optional user ID for privilege-aware filtering"),
+});
+
+export const GetSectionsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+});
+export const GetSectionsResponse = zod.array(GetSectionsResponseItem);
+
+/**
+ * @summary Get filter options (categories, priorities, statuses, SLA levels)
+ */
+export const GetFilterOptionsQueryParams = zod.object({
+  userId: zod.coerce
+    .number()
+    .optional()
+    .describe("Optional user ID for privilege-aware filtering"),
+});
+
+export const GetFilterOptionsResponse = zod.object({
+  categories: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+    }),
+  ),
+  priorities: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      color: zod.string(),
+    }),
+  ),
+  statuses: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+    }),
+  ),
+  slaLevels: zod.array(
+    zod.object({
+      id: zod.number(),
+      name: zod.string(),
+      color: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Get current authenticated user
+ */
+export const GetAuthMeResponse = zod.object({
+  id: zod.number(),
+  username: zod.string(),
+  email: zod.string(),
+  fullName: zod.string().nullish(),
+  role: zod.string(),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Request password reset email
+ */
+export const PostForgotPasswordBody = zod.object({
+  email: zod.string(),
+});
+
+export const PostForgotPasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Reset password with token
+ */
+export const PostResetPasswordBody = zod.object({
+  token: zod.string(),
+  newPassword: zod.string(),
+});
+
+export const PostResetPasswordResponse = zod.object({
+  message: zod.string(),
 });

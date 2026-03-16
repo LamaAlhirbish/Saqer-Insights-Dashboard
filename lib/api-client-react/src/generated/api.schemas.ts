@@ -46,6 +46,12 @@ export interface CategoryCount {
   count: number;
 }
 
+export interface EscalationCount {
+  name: string;
+  count: number;
+  color: string;
+}
+
 export interface PriorityCount {
   priority: string;
   count: number;
@@ -96,6 +102,59 @@ export interface AiInsights {
   lastUpdated: string;
 }
 
+export interface Team {
+  id: number;
+  name: string;
+  mailboxEmail?: string | null;
+  sectionName: string;
+  sectionId: number;
+}
+
+export interface Section {
+  id: number;
+  name: string;
+}
+
+export interface LookupItem {
+  id: number;
+  name: string;
+}
+
+export interface LookupItemWithColor {
+  id: number;
+  name: string;
+  color: string;
+}
+
+export interface FilterOptions {
+  categories: LookupItem[];
+  priorities: LookupItemWithColor[];
+  statuses: LookupItem[];
+  slaLevels: LookupItemWithColor[];
+}
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  fullName?: string | null;
+  role: string;
+  isActive: boolean;
+}
+
+export interface ForgotPasswordRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
 export type GetEmailRecordsParams = {
   dateRange?: string;
   category?: string;
@@ -105,4 +164,25 @@ export type GetEmailRecordsParams = {
   status?: string;
   slaStatus?: string;
   mailbox?: string;
+};
+
+export type GetTeamsParams = {
+  /**
+   * Optional user ID for privilege-aware filtering
+   */
+  userId?: number;
+};
+
+export type GetSectionsParams = {
+  /**
+   * Optional user ID for privilege-aware filtering
+   */
+  userId?: number;
+};
+
+export type GetFilterOptionsParams = {
+  /**
+   * Optional user ID for privilege-aware filtering
+   */
+  userId?: number;
 };

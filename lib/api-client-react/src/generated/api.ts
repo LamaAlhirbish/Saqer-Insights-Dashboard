@@ -5,31 +5,45 @@
  * Saqer AI Mailbox Management API
  * OpenAPI spec version: 0.1.0
  */
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
+  MutationFunction,
   QueryFunction,
   QueryKey,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from "@tanstack/react-query";
 
 import type {
   AiInsights,
+  AuthUser,
   CategoryCount,
   DashboardKpis,
   EmailRecord,
   EmailVolumeTrendPoint,
+  EscalationCount,
+  FilterOptions,
+  ForgotPasswordRequest,
   GetEmailRecordsParams,
+  GetFilterOptionsParams,
+  GetSectionsParams,
+  GetTeamsParams,
   HealthStatus,
+  MessageResponse,
   OpenVsResolvedPoint,
   PriorityCount,
+  ResetPasswordRequest,
   RootCauseItem,
+  Section,
   SlaDistributionItem,
+  Team,
   TeamCount,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -406,6 +420,81 @@ export function useGetDelayedByCategory<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getGetDelayedByCategoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get emails grouped by escalation level
+ */
+export const getGetEmailsByEscalationUrl = () => {
+  return `/api/dashboard/emails-by-escalation`;
+};
+
+export const getEmailsByEscalation = async (
+  options?: RequestInit,
+): Promise<EscalationCount[]> => {
+  return customFetch<EscalationCount[]>(getGetEmailsByEscalationUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetEmailsByEscalationQueryKey = () => {
+  return [`/api/dashboard/emails-by-escalation`] as const;
+};
+
+export const getGetEmailsByEscalationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEmailsByEscalation>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEmailsByEscalation>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetEmailsByEscalationQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEmailsByEscalation>>
+  > = ({ signal }) => getEmailsByEscalation({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEmailsByEscalation>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEmailsByEscalationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEmailsByEscalation>>
+>;
+export type GetEmailsByEscalationQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get emails grouped by escalation level
+ */
+
+export function useGetEmailsByEscalation<
+  TData = Awaited<ReturnType<typeof getEmailsByEscalation>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEmailsByEscalation>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEmailsByEscalationQueryOptions(options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -958,3 +1047,525 @@ export function useGetAiInsights<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * @summary Get all teams
+ */
+export const getGetTeamsUrl = (params?: GetTeamsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/teams?${stringifiedParams}`
+    : `/api/teams`;
+};
+
+export const getTeams = async (
+  params?: GetTeamsParams,
+  options?: RequestInit,
+): Promise<Team[]> => {
+  return customFetch<Team[]>(getGetTeamsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetTeamsQueryKey = (params?: GetTeamsParams) => {
+  return [`/api/teams`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetTeamsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTeams>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTeamsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTeams>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetTeamsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTeams>>> = ({
+    signal,
+  }) => getTeams(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTeams>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetTeamsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTeams>>
+>;
+export type GetTeamsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get all teams
+ */
+
+export function useGetTeams<
+  TData = Awaited<ReturnType<typeof getTeams>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetTeamsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTeams>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTeamsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get all sections
+ */
+export const getGetSectionsUrl = (params?: GetSectionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/sections?${stringifiedParams}`
+    : `/api/sections`;
+};
+
+export const getSections = async (
+  params?: GetSectionsParams,
+  options?: RequestInit,
+): Promise<Section[]> => {
+  return customFetch<Section[]>(getGetSectionsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSectionsQueryKey = (params?: GetSectionsParams) => {
+  return [`/api/sections`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetSectionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSections>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetSectionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSections>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSectionsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSections>>> = ({
+    signal,
+  }) => getSections(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSections>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSectionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSections>>
+>;
+export type GetSectionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get all sections
+ */
+
+export function useGetSections<
+  TData = Awaited<ReturnType<typeof getSections>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetSectionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getSections>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSectionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get filter options (categories, priorities, statuses, SLA levels)
+ */
+export const getGetFilterOptionsUrl = (params?: GetFilterOptionsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/filter-options?${stringifiedParams}`
+    : `/api/filter-options`;
+};
+
+export const getFilterOptions = async (
+  params?: GetFilterOptionsParams,
+  options?: RequestInit,
+): Promise<FilterOptions> => {
+  return customFetch<FilterOptions>(getGetFilterOptionsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFilterOptionsQueryKey = (
+  params?: GetFilterOptionsParams,
+) => {
+  return [`/api/filter-options`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetFilterOptionsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFilterOptions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetFilterOptionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFilterOptions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetFilterOptionsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFilterOptions>>
+  > = ({ signal }) => getFilterOptions(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFilterOptions>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFilterOptionsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFilterOptions>>
+>;
+export type GetFilterOptionsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get filter options (categories, priorities, statuses, SLA levels)
+ */
+
+export function useGetFilterOptions<
+  TData = Awaited<ReturnType<typeof getFilterOptions>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetFilterOptionsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFilterOptions>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFilterOptionsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get current authenticated user
+ */
+export const getGetAuthMeUrl = () => {
+  return `/api/auth/me`;
+};
+
+export const getAuthMe = async (options?: RequestInit): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getGetAuthMeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAuthMeQueryKey = () => {
+  return [`/api/auth/me`] as const;
+};
+
+export const getGetAuthMeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuthMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAuthMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuthMeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthMe>>> = ({
+    signal,
+  }) => getAuthMe({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthMe>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAuthMeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAuthMe>>
+>;
+export type GetAuthMeQueryError = ErrorType<void>;
+
+/**
+ * @summary Get current authenticated user
+ */
+
+export function useGetAuthMe<
+  TData = Awaited<ReturnType<typeof getAuthMe>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getAuthMe>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAuthMeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Request password reset email
+ */
+export const getPostForgotPasswordUrl = () => {
+  return `/api/auth/forgot-password`;
+};
+
+export const postForgotPassword = async (
+  forgotPasswordRequest: ForgotPasswordRequest,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getPostForgotPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(forgotPasswordRequest),
+  });
+};
+
+export const getPostForgotPasswordMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postForgotPassword>>,
+    TError,
+    { data: BodyType<ForgotPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postForgotPassword>>,
+  TError,
+  { data: BodyType<ForgotPasswordRequest> },
+  TContext
+> => {
+  const mutationKey = ["postForgotPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postForgotPassword>>,
+    { data: BodyType<ForgotPasswordRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return postForgotPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostForgotPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof postForgotPassword>>
+>;
+export type PostForgotPasswordMutationBody = BodyType<ForgotPasswordRequest>;
+export type PostForgotPasswordMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Request password reset email
+ */
+export const usePostForgotPassword = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postForgotPassword>>,
+    TError,
+    { data: BodyType<ForgotPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof postForgotPassword>>,
+  TError,
+  { data: BodyType<ForgotPasswordRequest> },
+  TContext
+> => {
+  return useMutation(getPostForgotPasswordMutationOptions(options));
+};
+
+/**
+ * @summary Reset password with token
+ */
+export const getPostResetPasswordUrl = () => {
+  return `/api/auth/reset-password`;
+};
+
+export const postResetPassword = async (
+  resetPasswordRequest: ResetPasswordRequest,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getPostResetPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resetPasswordRequest),
+  });
+};
+
+export const getPostResetPasswordMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postResetPassword>>,
+    TError,
+    { data: BodyType<ResetPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof postResetPassword>>,
+  TError,
+  { data: BodyType<ResetPasswordRequest> },
+  TContext
+> => {
+  const mutationKey = ["postResetPassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof postResetPassword>>,
+    { data: BodyType<ResetPasswordRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return postResetPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PostResetPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof postResetPassword>>
+>;
+export type PostResetPasswordMutationBody = BodyType<ResetPasswordRequest>;
+export type PostResetPasswordMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Reset password with token
+ */
+export const usePostResetPassword = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof postResetPassword>>,
+    TError,
+    { data: BodyType<ResetPasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof postResetPassword>>,
+  TError,
+  { data: BodyType<ResetPasswordRequest> },
+  TContext
+> => {
+  return useMutation(getPostResetPasswordMutationOptions(options));
+};

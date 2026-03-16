@@ -12,495 +12,786 @@ import {
   GetEmailRecordsResponse,
   GetAiInsightsResponse,
 } from "@workspace/api-zod";
+import { pool } from "@workspace/db";
 
 const router: IRouter = Router();
 
-function getDateSliceCount(dateRange: unknown, totalDays: number): number {
-  if (dateRange === "Last 7 Days") return 7;
-  if (dateRange === "Last 30 Days") return totalDays;
-  if (dateRange === "Special Period") return totalDays;
-  return 1;
+interface FilterParams {
+  conditions: string[];
+  params: unknown[];
+  paramIdx: number;
 }
 
-function isSubDayPeriod(dateRange: unknown, fromDatetime: unknown, toDatetime: unknown): boolean {
-  if (dateRange === "Special Period" && fromDatetime && toDatetime) {
-    const from = new Date(fromDatetime as string);
-    const to = new Date(toDatetime as string);
+function buildDashboardFilters(query: Record<string, unknown>): FilterParams {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+  let paramIdx = 1;
+
+  if (query.team && query.team !== "all") {
+    conditions.push(`t.name = $${paramIdx++}`);
+    params.push(query.team);
+  }
+  if (query.section && query.section !== "all") {
+    conditions.push(`s.name = $${paramIdx++}`);
+    params.push(query.section);
+  }
+  if (query.category && query.category !== "all") {
+    conditions.push(`c.name = $${paramIdx++}`);
+    params.push(query.category);
+  }
+  if (query.priority && query.priority !== "all") {
+    conditions.push(`p.name = $${paramIdx++}`);
+    params.push(query.priority);
+  }
+  if (query.status && query.status !== "all") {
+    conditions.push(`es.name = $${paramIdx++}`);
+    params.push(query.status);
+  }
+  if (query.slaStatus && query.slaStatus !== "all") {
+    conditions.push(`sl.name = $${paramIdx++}`);
+    params.push(query.slaStatus);
+  }
+
+  if (query.dateRange === "Last 7 Days") {
+    conditions.push(`er.created_at >= (CURRENT_TIMESTAMP - INTERVAL '7 days')`);
+  } else if (query.dateRange === "Last 30 Days") {
+    conditions.push(`er.created_at >= (CURRENT_TIMESTAMP - INTERVAL '30 days')`);
+  } else if (query.dateRange === "Special Period") {
+    if (query.fromDatetime) {
+      conditions.push(`er.created_at >= $${paramIdx++}`);
+      params.push(query.fromDatetime);
+    }
+    if (query.toDatetime) {
+      conditions.push(`er.created_at <= $${paramIdx++}`);
+      params.push(query.toDatetime);
+    }
+  } else if (query.dateRange === "Today" || !query.dateRange) {
+    conditions.push(`er.created_at >= CURRENT_DATE`);
+  }
+
+  return { conditions, params, paramIdx };
+}
+
+
+function getPreviousPeriodDateConditions(query: Record<string, unknown>): string[] {
+  if (query.dateRange === "Last 7 Days") {
+    return [
+      `er.created_at >= (CURRENT_TIMESTAMP - INTERVAL '14 days')`,
+      `er.created_at < (CURRENT_TIMESTAMP - INTERVAL '7 days')`,
+    ];
+  } else if (query.dateRange === "Last 30 Days") {
+    return [
+      `er.created_at >= (CURRENT_TIMESTAMP - INTERVAL '60 days')`,
+      `er.created_at < (CURRENT_TIMESTAMP - INTERVAL '30 days')`,
+    ];
+  } else if (query.dateRange === "Today" || !query.dateRange) {
+    return [
+      `er.created_at >= (CURRENT_DATE - INTERVAL '1 day')`,
+      `er.created_at < CURRENT_DATE`,
+    ];
+  }
+  return [
+    `er.created_at >= (CURRENT_DATE - INTERVAL '2 days')`,
+    `er.created_at < (CURRENT_DATE - INTERVAL '1 day')`,
+  ];
+}
+
+
+function whereClause(conditions: string[]): string {
+  return conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+}
+
+function isSubDayPeriod(query: Record<string, unknown>): boolean {
+  if (query.dateRange === "Today" || !query.dateRange) return true;
+  if (query.dateRange === "Special Period" && query.fromDatetime && query.toDatetime) {
+    const from = new Date(query.fromDatetime as string);
+    const to = new Date(query.toDatetime as string);
     const diffMs = to.getTime() - from.getTime();
     return diffMs > 0 && diffMs < 24 * 60 * 60 * 1000;
   }
   return false;
 }
 
-router.get("/kpis", (req, res) => {
-  const { dateRange } = req.query;
-  let scale = 1.0;
-  if (dateRange === "Last 7 Days") scale = 7;
-  else if (dateRange === "Last 30 Days") scale = 30;
-  else if (dateRange === "Special Period") scale = 3;
+function getKpiDateParamsAsValues(query: Record<string, unknown>): {
+  dateFrom: Date;
+  dateTo: Date | null;
+  prevFrom: Date;
+  prevTo: Date;
+} {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-  const data = GetDashboardKpisResponse.parse({
-    totalEmailsToday: Math.round(347 * scale),
-    openEmails: Math.round(128 * (scale > 1 ? scale * 0.6 : 1)),
-    delayedEmails: Math.round(43 * (scale > 1 ? scale * 0.5 : 1)),
-    highPriorityEmails: Math.round(31 * (scale > 1 ? scale * 0.4 : 1)),
-    emailsAtSlaRisk: Math.round(19 * (scale > 1 ? scale * 0.3 : 1)),
-    resolvedToday: Math.round(204 * scale),
-    escalatedCases: Math.round(7 * (scale > 1 ? scale * 0.2 : 1)),
-    avgResponseTimeHours: +(3.4 * (scale > 1 ? 1.1 : 1)).toFixed(1),
-    totalEmailsTodayChange: 12.4,
-    openEmailsChange: -5.2,
-    delayedEmailsChange: 8.7,
-    highPriorityEmailsChange: -3.1,
-    emailsAtSlaRiskChange: 14.5,
-    resolvedTodayChange: 6.8,
-    escalatedCasesChange: -28.6,
-    avgResponseTimeChange: -11.2,
+  if (query.dateRange === "Last 7 Days") {
+    const dateFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return {
+      dateFrom,
+      dateTo: null,
+      prevFrom: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000),
+      prevTo: dateFrom,
+    };
+  } else if (query.dateRange === "Last 30 Days") {
+    const dateFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    return {
+      dateFrom,
+      dateTo: null,
+      prevFrom: new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000),
+      prevTo: dateFrom,
+    };
+  } else if (query.dateRange === "Special Period" && query.fromDatetime && query.toDatetime) {
+    const from = new Date(query.fromDatetime as string);
+    const to = new Date(query.toDatetime as string);
+    const durationMs = to.getTime() - from.getTime();
+    return {
+      dateFrom: from,
+      dateTo: to,
+      prevFrom: new Date(from.getTime() - durationMs),
+      prevTo: from,
+    };
+  }
+  return {
+    dateFrom: todayStart,
+    dateTo: null,
+    prevFrom: new Date(todayStart.getTime() - 24 * 60 * 60 * 1000),
+    prevTo: todayStart,
+  };
+}
+
+function parseKpiRow(r: Record<string, unknown>) {
+  return GetDashboardKpisResponse.parse({
+    totalEmailsToday: Number(r.total_emails),
+    openEmails: Number(r.open_emails),
+    delayedEmails: Number(r.delayed_emails),
+    highPriorityEmails: Number(r.high_priority_emails),
+    emailsAtSlaRisk: Number(r.emails_at_sla_risk),
+    resolvedToday: Number(r.resolved_emails),
+    escalatedCases: Number(r.escalated_cases),
+    avgResponseTimeHours: Number(r.avg_response_time_hours),
+    totalEmailsTodayChange: Number(r.total_emails_change),
+    openEmailsChange: Number(r.open_emails_change),
+    delayedEmailsChange: Number(r.delayed_emails_change),
+    highPriorityEmailsChange: Number(r.high_priority_emails_change),
+    emailsAtSlaRiskChange: Number(r.emails_at_sla_risk_change),
+    resolvedTodayChange: Number(r.resolved_emails_change),
+    escalatedCasesChange: Number(r.escalated_cases_change),
+    avgResponseTimeChange: Number(r.avg_response_time_change),
   });
-  res.json(data);
+}
+
+router.get("/kpis", async (req, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const hasEntityFilters =
+      (query.team && query.team !== "all") ||
+      (query.section && query.section !== "all") ||
+      (query.category && query.category !== "all") ||
+      (query.priority && query.priority !== "all") ||
+      (query.status && query.status !== "all") ||
+      (query.slaStatus && query.slaStatus !== "all");
+
+    if (!hasEntityFilters) {
+      const dp = getKpiDateParamsAsValues(query);
+      const result = await pool.query(
+        `SELECT * FROM fn_dashboard_kpis($1, $2, $3, $4)`,
+        [dp.dateFrom, dp.dateTo, dp.prevFrom, dp.prevTo]
+      );
+      return res.json(parseKpiRow(result.rows[0]));
+    }
+
+    const kpiJoins = `
+      FROM email_records er
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+    `;
+    const kpiAggFields = `
+      COUNT(er.id) AS total_emails,
+      COUNT(er.id) FILTER (WHERE es.name IN ('Open','In Progress')) AS open_emails,
+      COUNT(er.id) FILTER (WHERE es.name = 'Delayed') AS delayed_emails,
+      COUNT(er.id) FILTER (WHERE p.level >= 3) AS high_priority_emails,
+      COUNT(er.id) FILTER (WHERE sl.name IN ('At Risk','Breached')) AS emails_at_sla_risk,
+      COUNT(er.id) FILTER (WHERE es.name = 'Resolved') AS resolved_emails,
+      COUNT(er.id) FILTER (WHERE er.escalation_level_id IS NOT NULL) AS escalated_cases,
+      COALESCE(
+        ROUND(AVG(EXTRACT(EPOCH FROM (er.last_action_at - er.created_at)) / 3600.0)::numeric, 1),
+        0
+      ) AS avg_response_time_hours
+    `;
+    const filters = buildDashboardFilters(query);
+    const curParamCount = filters.params.length;
+
+    const prevDateConditions = getPreviousPeriodDateConditions(query);
+    const prevConditions: string[] = [];
+    const prevParams: unknown[] = [];
+    let prevIdx = curParamCount + 1;
+
+    if (query.team && query.team !== "all") {
+      prevConditions.push(`t.name = $${prevIdx++}`);
+      prevParams.push(query.team);
+    }
+    if (query.section && query.section !== "all") {
+      prevConditions.push(`s.name = $${prevIdx++}`);
+      prevParams.push(query.section);
+    }
+    if (query.category && query.category !== "all") {
+      prevConditions.push(`c.name = $${prevIdx++}`);
+      prevParams.push(query.category);
+    }
+    if (query.priority && query.priority !== "all") {
+      prevConditions.push(`p.name = $${prevIdx++}`);
+      prevParams.push(query.priority);
+    }
+    if (query.status && query.status !== "all") {
+      prevConditions.push(`es.name = $${prevIdx++}`);
+      prevParams.push(query.status);
+    }
+    if (query.slaStatus && query.slaStatus !== "all") {
+      prevConditions.push(`sl.name = $${prevIdx++}`);
+      prevParams.push(query.slaStatus);
+    }
+
+    if (query.dateRange === "Special Period" && query.fromDatetime && query.toDatetime) {
+      const from = new Date(query.fromDatetime as string);
+      const to = new Date(query.toDatetime as string);
+      const durationMs = to.getTime() - from.getTime();
+      const prevTo = new Date(from.getTime());
+      const prevFrom = new Date(from.getTime() - durationMs);
+      prevConditions.push(`er.created_at >= $${prevIdx++}`);
+      prevConditions.push(`er.created_at < $${prevIdx++}`);
+      prevParams.push(prevFrom.toISOString(), prevTo.toISOString());
+    } else {
+      prevConditions.push(...prevDateConditions);
+    }
+
+    const result = await pool.query(
+      `SELECT
+        cur.total_emails, cur.open_emails, cur.delayed_emails,
+        cur.high_priority_emails, cur.emails_at_sla_risk,
+        cur.resolved_emails, cur.escalated_cases, cur.avg_response_time_hours,
+        fn_pct_change(cur.total_emails, prv.total_emails) AS total_emails_change,
+        fn_pct_change(cur.open_emails, prv.open_emails) AS open_emails_change,
+        fn_pct_change(cur.delayed_emails, prv.delayed_emails) AS delayed_emails_change,
+        fn_pct_change(cur.high_priority_emails, prv.high_priority_emails) AS high_priority_emails_change,
+        fn_pct_change(cur.emails_at_sla_risk, prv.emails_at_sla_risk) AS emails_at_sla_risk_change,
+        fn_pct_change(cur.resolved_emails, prv.resolved_emails) AS resolved_emails_change,
+        fn_pct_change(cur.escalated_cases, prv.escalated_cases) AS escalated_cases_change,
+        fn_pct_change(cur.avg_response_time_hours, prv.avg_response_time_hours) AS avg_response_time_change
+      FROM (SELECT ${kpiAggFields} ${kpiJoins} ${whereClause(filters.conditions)}) cur,
+           (SELECT ${kpiAggFields} ${kpiJoins} ${whereClause(prevConditions)}) prv`,
+      [...filters.params, ...prevParams]
+    );
+    res.json(parseKpiRow(result.rows[0]));
+  } catch (err) {
+    console.error("Error fetching KPIs:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
-router.get("/email-volume-trend", (req, res) => {
-  const { dateRange, fromDatetime, toDatetime } = req.query;
+router.get("/email-volume-trend", async (req, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const filters = buildDashboardFilters(query);
+    const wc = whereClause(filters.conditions);
 
-  if (isSubDayPeriod(dateRange, fromDatetime, toDatetime)) {
-    const hours = Array.from({ length: 24 }, (_, i) =>
-      `${String(i).padStart(2, "0")}:00`
+    if (isSubDayPeriod(query)) {
+      const result = await pool.query(
+        `
+        SELECT
+          TO_CHAR(er.created_at, 'HH24:00') AS date_label,
+          EXTRACT(HOUR FROM er.created_at)::int AS hour_val,
+          COUNT(er.id) AS total,
+          COUNT(er.id) FILTER (WHERE er.type = 'Request') AS support,
+          COUNT(er.id) FILTER (WHERE er.type != 'Request' OR er.type IS NULL) AS non_support
+        FROM email_records er
+        LEFT JOIN teams t ON er.team_id = t.id
+        LEFT JOIN sections s ON t.section_id = s.id
+        LEFT JOIN categories c ON er.category_id = c.id
+        LEFT JOIN priorities p ON er.priority_id = p.id
+        LEFT JOIN email_statuses es ON er.status_id = es.id
+        LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+        ${wc}
+        GROUP BY EXTRACT(HOUR FROM er.created_at)::int, TO_CHAR(er.created_at, 'HH24:00')
+        ORDER BY hour_val
+        `,
+        filters.params
+      );
+
+      const data = GetEmailVolumeTrendResponse.parse(
+        result.rows.map((r) => ({
+          date: r.date_label,
+          total: Number(r.total),
+          support: Number(r.support),
+          nonSupport: Number(r.non_support),
+        }))
+      );
+      return res.json(data);
+    }
+
+    const result = await pool.query(
+      `
+      SELECT
+        TO_CHAR(er.created_at, 'Mon DD') AS date_label,
+        DATE_TRUNC('day', er.created_at)::date AS trend_date,
+        COUNT(er.id) AS total,
+        COUNT(er.id) FILTER (WHERE er.type = 'Request') AS support,
+        COUNT(er.id) FILTER (WHERE er.type != 'Request' OR er.type IS NULL) AS non_support
+      FROM email_records er
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY DATE_TRUNC('day', er.created_at)::date, TO_CHAR(er.created_at, 'Mon DD')
+      ORDER BY trend_date
+      `,
+      filters.params
     );
-    const totals = [12, 8, 5, 3, 2, 4, 11, 28, 45, 52, 48, 41, 38, 44, 50, 47, 39, 32, 25, 20, 18, 15, 14, 13];
-    const supports = [8, 5, 3, 2, 1, 3, 7, 19, 32, 38, 35, 29, 26, 31, 36, 33, 27, 22, 17, 14, 12, 10, 9, 9];
 
     const data = GetEmailVolumeTrendResponse.parse(
-      hours.map((date, i) => ({
-        date,
-        total: totals[i],
-        support: supports[i],
-        nonSupport: totals[i] - supports[i],
+      result.rows.map((r) => ({
+        date: r.date_label.trim(),
+        total: Number(r.total),
+        support: Number(r.support),
+        nonSupport: Number(r.non_support),
       }))
     );
-    return res.json(data);
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching email volume trend:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
-
-  const dates = [
-    "Mar 01", "Mar 02", "Mar 03", "Mar 04", "Mar 05", "Mar 06", "Mar 07",
-    "Mar 08", "Mar 09", "Mar 10", "Mar 11", "Mar 12", "Mar 13", "Mar 14",
-  ];
-  const totals = [298, 312, 287, 341, 325, 295, 189, 208, 334, 358, 319, 347, 361, 347];
-  const supports = [201, 218, 194, 247, 231, 198, 123, 145, 238, 264, 227, 251, 268, 247];
-
-  const sliceCount = getDateSliceCount(dateRange, dates.length);
-
-  const data = GetEmailVolumeTrendResponse.parse(
-    dates.slice(-sliceCount).map((date, i) => {
-      const idx = dates.length - sliceCount + i;
-      return {
-        date,
-        total: totals[idx],
-        support: supports[idx],
-        nonSupport: totals[idx] - supports[idx],
-      };
-    })
-  );
-  res.json(data);
 });
 
-router.get("/open-vs-resolved", (req, res) => {
-  const { dateRange } = req.query;
-  const dates = [
-    "Mar 01", "Mar 02", "Mar 03", "Mar 04", "Mar 05", "Mar 06", "Mar 07",
-    "Mar 08", "Mar 09", "Mar 10", "Mar 11", "Mar 12", "Mar 13", "Mar 14",
-  ];
-  const opens = [142, 151, 138, 167, 155, 143, 98, 112, 158, 172, 148, 161, 175, 128];
-  const resolved = [156, 161, 149, 174, 170, 152, 91, 133, 176, 186, 171, 190, 186, 219];
+router.get("/open-vs-resolved", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const wc = whereClause(filters.conditions);
 
-  const sliceCount = getDateSliceCount(dateRange, dates.length);
+    const result = await pool.query(
+      `
+      SELECT
+        TO_CHAR(er.created_at, 'Mon DD') AS date,
+        COUNT(er.id) FILTER (WHERE es.name IN ('Open','In Progress','Delayed')) AS open,
+        COUNT(er.id) FILTER (WHERE es.name = 'Resolved') AS resolved
+      FROM email_records er
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY DATE_TRUNC('day', er.created_at)::date, TO_CHAR(er.created_at, 'Mon DD')
+      ORDER BY DATE_TRUNC('day', er.created_at)::date
+      `,
+      filters.params
+    );
 
-  const data = GetOpenVsResolvedTrendResponse.parse(
-    dates.slice(-sliceCount).map((date, i) => {
-      const idx = dates.length - sliceCount + i;
-      return {
-        date,
-        open: opens[idx],
-        resolved: resolved[idx],
-      };
-    })
-  );
-  res.json(data);
-});
-
-router.get("/delayed-by-category", (_req, res) => {
-  const data = GetDelayedByCategoryResponse.parse([
-    { category: "CRM Issue", count: 18 },
-    { category: "Payment Issue", count: 14 },
-    { category: "Order Failure", count: 12 },
-    { category: "Complaint", count: 9 },
-    { category: "Follow-up", count: 7 },
-    { category: "Request", count: 5 },
-    { category: "Other", count: 3 },
-  ]);
-  res.json(data);
-});
-
-router.get("/emails-by-priority", (_req, res) => {
-  const data = GetEmailsByPriorityResponse.parse([
-    { priority: "Critical", count: 12, color: "#ef4444" },
-    { priority: "High", count: 31, color: "#f97316" },
-    { priority: "Medium", count: 87, color: "#eab308" },
-    { priority: "Low", count: 218, color: "#22c55e" },
-  ]);
-  res.json(data);
-});
-
-router.get("/emails-by-team", (_req, res) => {
-  const data = GetEmailsByTeamResponse.parse([
-    { team: "Operations", count: 89, resolved: 61 },
-    { team: "Customer Support", count: 74, resolved: 58 },
-    { team: "Technical", count: 62, resolved: 47 },
-    { team: "Finance", count: 48, resolved: 39 },
-    { team: "Logistics", count: 41, resolved: 32 },
-    { team: "Sales", count: 33, resolved: 27 },
-  ]);
-  res.json(data);
-});
-
-router.get("/sla-distribution", (_req, res) => {
-  const data = GetSlaDistributionResponse.parse([
-    { status: "On Track", count: 189, color: "#22c55e" },
-    { status: "Warning", count: 67, color: "#f97316" },
-    { status: "At Risk", count: 43, color: "#ef4444" },
-    { status: "Breached", count: 15, color: "#7f1d1d" },
-    { status: "Resolved", count: 204, color: "#3b82f6" },
-  ]);
-  res.json(data);
-});
-
-router.get("/top-issue-categories", (_req, res) => {
-  const data = GetTopIssueCategoriesResponse.parse([
-    { category: "CRM Issue", count: 89 },
-    { category: "Payment Issue", count: 74 },
-    { category: "Order Failure", count: 62 },
-    { category: "Complaint", count: 48 },
-    { category: "Follow-up", count: 41 },
-    { category: "Request", count: 33 },
-  ]);
-  res.json(data);
-});
-
-router.get("/root-cause-distribution", (_req, res) => {
-  const data = GetRootCauseDistributionResponse.parse([
-    { cause: "System Downtime", count: 67 },
-    { cause: "Manual Error", count: 54 },
-    { cause: "Integration Failure", count: 48 },
-    { cause: "Staffing Gap", count: 39 },
-    { cause: "Process Gap", count: 31 },
-    { cause: "Third-party Delay", count: 28 },
-    { cause: "Data Mismatch", count: 22 },
-    { cause: "Unknown", count: 14 },
-  ]);
-  res.json(data);
-});
-
-router.get("/emails", (req, res) => {
-  const emails = [
-    {
-      id: "EML-4821",
-      subject: "Payment gateway failure blocking 300+ orders",
-      aiSummary: "Customer reports complete payment gateway outage affecting all checkout transactions since 09:00. High business impact requiring immediate escalation.",
-      category: "Payment Issue",
-      type: "Request",
-      priority: "Critical",
-      owner: "Ahmed Al-Rashidi",
-      team: "Technical",
-      status: "In Progress",
-      slaStatus: "At Risk",
-      delayHours: 4.5,
-      rootCause: "Integration Failure",
-      createdTime: "2026-03-12T09:03:00Z",
-      lastActionTime: "2026-03-12T12:47:00Z",
-      mailbox: "support@ops.saqer.ai",
-    },
-    {
-      id: "EML-4820",
-      subject: "CRM sync failure: 1,200 customer records not updated",
-      aiSummary: "Automated CRM synchronization has failed for the past 6 hours. Customer records from 1,200 accounts are out of sync with the main database.",
-      category: "CRM Issue",
-      type: "Information",
-      priority: "High",
-      owner: "Sara Al-Mansouri",
-      team: "Operations",
-      status: "Open",
-      slaStatus: "Warning",
-      delayHours: 6.2,
-      rootCause: "System Downtime",
-      createdTime: "2026-03-12T08:30:00Z",
-      lastActionTime: "2026-03-12T11:15:00Z",
-      mailbox: "crm@ops.saqer.ai",
-    },
-    {
-      id: "EML-4819",
-      subject: "Order #ORD-9921 stuck in processing for 18 hours",
-      aiSummary: "Customer order stuck in processing state. Customer has sent 3 follow-up emails. Potential SLA breach within 2 hours if not resolved.",
-      category: "Order Failure",
-      type: "Request",
-      priority: "High",
-      owner: "Khalid Al-Zahrany",
-      team: "Operations",
-      status: "Delayed",
-      slaStatus: "Breached",
-      delayHours: 18.1,
-      rootCause: "Manual Error",
-      createdTime: "2026-03-11T17:45:00Z",
-      lastActionTime: "2026-03-12T07:30:00Z",
-      mailbox: "orders@ops.saqer.ai",
-    },
-    {
-      id: "EML-4818",
-      subject: "Complaint: Repeated billing error for premium account",
-      aiSummary: "Premium enterprise customer reports third consecutive month of incorrect billing. Customer has threatened to escalate to management and contract review.",
-      category: "Complaint",
-      type: "Request",
-      priority: "High",
-      owner: "Noura Al-Otaibi",
-      team: "Finance",
-      status: "Open",
-      slaStatus: "At Risk",
-      delayHours: 9.3,
-      rootCause: "Data Mismatch",
-      createdTime: "2026-03-12T06:15:00Z",
-      lastActionTime: "2026-03-12T10:00:00Z",
-      mailbox: "billing@ops.saqer.ai",
-    },
-    {
-      id: "EML-4817",
-      subject: "Follow-up: API integration documentation request",
-      aiSummary: "Partner requesting updated API documentation for v3.2 integration. Third follow-up on same request. Previous responses were incomplete.",
-      category: "Follow-up",
-      type: "Request",
-      priority: "Medium",
-      owner: "Faris Al-Ghamdi",
-      team: "Technical",
-      status: "In Progress",
-      slaStatus: "Warning",
-      delayHours: 2.8,
-      rootCause: "Process Gap",
-      createdTime: "2026-03-12T10:30:00Z",
-      lastActionTime: "2026-03-12T12:15:00Z",
-      mailbox: "partners@ops.saqer.ai",
-    },
-    {
-      id: "EML-4816",
-      subject: "Request: Account upgrade to Enterprise tier",
-      aiSummary: "Existing business customer requesting upgrade to enterprise plan. High-value account with strong upsell potential. Requires sales team engagement.",
-      category: "Request",
-      type: "Request",
-      priority: "Medium",
-      owner: "Reem Al-Dosari",
-      team: "Sales",
-      status: "Open",
-      slaStatus: "On Track",
-      delayHours: 0.5,
-      rootCause: "N/A",
-      createdTime: "2026-03-12T11:00:00Z",
-      lastActionTime: "2026-03-12T11:45:00Z",
-      mailbox: "sales@ops.saqer.ai",
-    },
-    {
-      id: "EML-4815",
-      subject: "Logistics delay: Shipment #SHP-7782 overdue by 3 days",
-      aiSummary: "Third-party logistics partner has failed to deliver shipment within agreed timeframe. Customer is premium tier and has expressed dissatisfaction.",
-      category: "Order Failure",
-      type: "Information",
-      priority: "High",
-      owner: "Tariq Al-Shehri",
-      team: "Logistics",
-      status: "Delayed",
-      slaStatus: "Breached",
-      delayHours: 72.0,
-      rootCause: "Third-party Delay",
-      createdTime: "2026-03-09T14:00:00Z",
-      lastActionTime: "2026-03-12T09:00:00Z",
-      mailbox: "logistics@ops.saqer.ai",
-    },
-    {
-      id: "EML-4814",
-      subject: "Customer complaint: App login issues on mobile",
-      aiSummary: "Multiple customers reporting inability to log in through mobile app. Issue appears widespread and affecting iOS users on version 14+. Engineering escalation needed.",
-      category: "CRM Issue",
-      type: "Request",
-      priority: "Critical",
-      owner: "Ahmad Al-Harbi",
-      team: "Technical",
-      status: "In Progress",
-      slaStatus: "At Risk",
-      delayHours: 3.2,
-      rootCause: "System Downtime",
-      createdTime: "2026-03-12T09:45:00Z",
-      lastActionTime: "2026-03-12T13:00:00Z",
-      mailbox: "support@ops.saqer.ai",
-    },
-    {
-      id: "EML-4813",
-      subject: "Payment refund request: Transaction REF-4490 double charged",
-      aiSummary: "Customer was double-charged for subscription renewal. Requesting immediate refund of duplicate payment. Account is in good standing with 3-year history.",
-      category: "Payment Issue",
-      type: "Request",
-      priority: "Medium",
-      owner: "Lena Al-Zahrani",
-      team: "Finance",
-      status: "Resolved",
-      slaStatus: "On Track",
-      delayHours: 0,
-      rootCause: "Integration Failure",
-      createdTime: "2026-03-12T08:00:00Z",
-      lastActionTime: "2026-03-12T10:30:00Z",
-      mailbox: "billing@ops.saqer.ai",
-    },
-    {
-      id: "EML-4812",
-      subject: "Request: Custom SLA configuration for enterprise client",
-      aiSummary: "Enterprise client requesting custom SLA agreement with 2-hour response guarantee. Account value: SAR 480,000/year. Requires management approval.",
-      category: "Request",
-      type: "Request",
-      priority: "Medium",
-      owner: "Omar Al-Mutairi",
-      team: "Sales",
-      status: "Open",
-      slaStatus: "On Track",
-      delayHours: 1.1,
-      rootCause: "N/A",
-      createdTime: "2026-03-12T10:00:00Z",
-      lastActionTime: "2026-03-12T11:30:00Z",
-      mailbox: "enterprise@ops.saqer.ai",
-    },
-    {
-      id: "EML-4811",
-      subject: "CRM: Contact deduplication causing data loss",
-      aiSummary: "Automated deduplication process merged incorrect contact records, resulting in potential data loss for 47 accounts. Requires immediate data audit and rollback.",
-      category: "CRM Issue",
-      type: "Information",
-      priority: "Critical",
-      owner: "Sara Al-Mansouri",
-      team: "Operations",
-      status: "In Progress",
-      slaStatus: "Warning",
-      delayHours: 1.8,
-      rootCause: "System Downtime",
-      createdTime: "2026-03-12T11:30:00Z",
-      lastActionTime: "2026-03-12T13:10:00Z",
-      mailbox: "crm@ops.saqer.ai",
-    },
-    {
-      id: "EML-4810",
-      subject: "Follow-up: Pending quotation for 500-seat license",
-      aiSummary: "Prospect waiting for revised quotation submitted 5 days ago. High-value opportunity at risk. Competitor actively pursuing same account.",
-      category: "Follow-up",
-      type: "Request",
-      priority: "High",
-      owner: "Reem Al-Dosari",
-      team: "Sales",
-      status: "Delayed",
-      slaStatus: "At Risk",
-      delayHours: 12.5,
-      rootCause: "Staffing Gap",
-      createdTime: "2026-03-07T09:00:00Z",
-      lastActionTime: "2026-03-11T16:00:00Z",
-      mailbox: "sales@ops.saqer.ai",
-    },
-    {
-      id: "EML-4809",
-      subject: "System alert: Database replication lag exceeding 30 seconds",
-      aiSummary: "Primary database replication to secondary instance has exceeded 30-second lag threshold for the past 45 minutes. Risk of data inconsistency during failover.",
-      category: "CRM Issue",
-      type: "Information",
-      priority: "High",
-      owner: "Faris Al-Ghamdi",
-      team: "Technical",
-      status: "Resolved",
-      slaStatus: "On Track",
-      delayHours: 0,
-      rootCause: "System Downtime",
-      createdTime: "2026-03-12T07:00:00Z",
-      lastActionTime: "2026-03-12T09:45:00Z",
-      mailbox: "alerts@ops.saqer.ai",
-    },
-    {
-      id: "EML-4808",
-      subject: "Complaint: Service desk unresponsive for 2 days",
-      aiSummary: "Corporate client complaining that support tickets submitted 2 days ago have received no response. Multiple contacts attempted via email and phone.",
-      category: "Complaint",
-      type: "Request",
-      priority: "High",
-      owner: "Noura Al-Otaibi",
-      team: "Customer Support",
-      status: "Open",
-      slaStatus: "Breached",
-      delayHours: 48.0,
-      rootCause: "Staffing Gap",
-      createdTime: "2026-03-10T10:00:00Z",
-      lastActionTime: "2026-03-12T08:00:00Z",
-      mailbox: "support@ops.saqer.ai",
-    },
-    {
-      id: "EML-4807",
-      subject: "Request: Bulk data export for Q1 financial reporting",
-      aiSummary: "Finance team requesting bulk data export with custom date range and specific field selections for Q1 audit reporting. Deadline: March 15.",
-      category: "Request",
-      type: "Request",
-      priority: "Medium",
-      owner: "Lena Al-Zahrani",
-      team: "Finance",
-      status: "In Progress",
-      slaStatus: "On Track",
-      delayHours: 0.3,
-      rootCause: "N/A",
-      createdTime: "2026-03-12T09:30:00Z",
-      lastActionTime: "2026-03-12T12:00:00Z",
-      mailbox: "finance@ops.saqer.ai",
-    },
-  ];
-
-  let filtered = [...emails];
-
-  const { category, priority, team, owner, status, slaStatus } = req.query;
-
-  if (category && category !== "all") {
-    filtered = filtered.filter((e) => e.category === category);
+    const data = GetOpenVsResolvedTrendResponse.parse(
+      result.rows.map((r) => ({
+        date: r.date.trim(),
+        open: Number(r.open),
+        resolved: Number(r.resolved),
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching open vs resolved:", err);
+    res.status(500).json({ error: "Internal server error" });
   }
-  if (priority && priority !== "all") {
-    filtered = filtered.filter((e) => e.priority === priority);
-  }
-  if (team && team !== "all") {
-    filtered = filtered.filter((e) => e.team === team);
-  }
-  if (owner && owner !== "all") {
-    filtered = filtered.filter((e) => e.owner === owner);
-  }
-  if (status && status !== "all") {
-    filtered = filtered.filter((e) => e.status === status);
-  }
-  if (slaStatus && slaStatus !== "all") {
-    filtered = filtered.filter((e) => e.slaStatus === slaStatus);
-  }
-
-  const data = GetEmailRecordsResponse.parse(filtered);
-  res.json(data);
 });
 
-router.get("/ai-insights", (_req, res) => {
-  const data = GetAiInsightsResponse.parse({
-    mainBottleneck: "CRM integration failures are causing a cascade of delayed responses across 3 teams. The Operations and Technical teams are absorbing 62% of today's delayed email backlog due to an unresolved CRM sync issue that started at 08:30.",
-    highDelayCategories: ["CRM Issue (avg 6.2h delay)", "Order Failure (avg 4.8h delay)", "Payment Issue (avg 4.1h delay)"],
-    highBacklogTeams: ["Operations (28 open)", "Technical (21 open)", "Customer Support (18 open)"],
-    likelyToEscalate: ["EML-4819: Order #ORD-9921 – SLA already breached, 18h delay", "EML-4808: Corporate complaint – 48h without response", "EML-4810: 500-seat license follow-up – competitor active"],
-    suggestedFocusAreas: [
-      "Prioritize CRM sync resolution to unblock 23 dependent tickets",
-      "Reassign 8 unowned tickets in Customer Support to reduce Breached SLA count",
-      "Assign dedicated owner to EML-4808 before client escalates to executive level",
-      "Review Operations team capacity – current backlog 40% above weekly average",
-    ],
-    lastUpdated: new Date().toISOString(),
-  });
-  res.json(data);
+router.get("/delayed-by-category", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const extraConditions = [...filters.conditions];
+    extraConditions.push(`(es.name = 'Delayed' OR CAST(er.delay_hours AS numeric) > 2)`);
+    const wc = whereClause(extraConditions);
+
+    const result = await pool.query(
+      `
+      SELECT c.name AS category, COUNT(er.id) AS count
+      FROM email_records er
+      JOIN categories c ON er.category_id = c.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY c.name
+      ORDER BY count DESC
+      `,
+      filters.params
+    );
+    const data = GetDelayedByCategoryResponse.parse(
+      result.rows.map((r) => ({ category: r.category, count: Number(r.count) }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching delayed by category:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+const ESCALATION_COLORS: Record<string, string> = {
+  None: "hsl(217 91% 60%)",
+  "Section Manager": "hsl(45 93% 55%)",
+  Director: "hsl(35 90% 55%)",
+  GM: "hsl(0 84% 60%)",
+  VP: "hsl(280 70% 55%)",
+};
+
+router.get("/emails-by-escalation", async (req, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const filters = buildDashboardFilters(query);
+    const wc = whereClause(filters.conditions);
+
+    const result = await pool.query(
+      `
+      SELECT
+        COALESCE(el.name, 'None') AS escalation_level,
+        COALESCE(el.level, 0) AS level_order,
+        COUNT(er.id) AS count
+      FROM email_records er
+      LEFT JOIN escalation_levels el ON er.escalation_level_id = el.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY el.name, el.level
+      ORDER BY COALESCE(el.level, 0)
+      `,
+      filters.params
+    );
+    const data = result.rows.map((r) => ({
+      name: r.escalation_level === "None" ? "Normal" : r.escalation_level,
+      count: Number(r.count),
+      color: ESCALATION_COLORS[r.escalation_level] || "hsl(217 91% 60%)",
+    }));
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching emails by escalation:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/emails-by-priority", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const wc = whereClause(filters.conditions);
+
+    const result = await pool.query(
+      `
+      SELECT p.name AS priority, p.color, COUNT(er.id) AS count
+      FROM email_records er
+      JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY p.name, p.color, p.level
+      ORDER BY p.level DESC
+      `,
+      filters.params
+    );
+    const data = GetEmailsByPriorityResponse.parse(
+      result.rows.map((r) => ({
+        priority: r.priority,
+        count: Number(r.count),
+        color: r.color,
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching emails by priority:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/emails-by-team", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const wc = whereClause(filters.conditions);
+
+    const result = await pool.query(
+      `
+      SELECT
+        t.name AS team,
+        COUNT(er.id) AS count,
+        COUNT(er.id) FILTER (WHERE es.name = 'Resolved') AS resolved
+      FROM email_records er
+      JOIN teams t ON er.team_id = t.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY t.name
+      ORDER BY count DESC
+      `,
+      filters.params
+    );
+    const data = GetEmailsByTeamResponse.parse(
+      result.rows.map((r) => ({
+        team: r.team,
+        count: Number(r.count),
+        resolved: Number(r.resolved),
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching emails by team:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/sla-distribution", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const wc = whereClause(filters.conditions);
+
+    const result = await pool.query(
+      `
+      SELECT sl.name AS status, sl.color, COUNT(er.id) AS count
+      FROM email_records er
+      JOIN sla_levels sl ON er.sla_level_id = sl.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      ${wc}
+      GROUP BY sl.name, sl.color
+      ORDER BY count DESC
+      `,
+      filters.params
+    );
+    const data = GetSlaDistributionResponse.parse(
+      result.rows.map((r) => ({
+        status: r.status,
+        count: Number(r.count),
+        color: r.color,
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching SLA distribution:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/top-issue-categories", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const wc = whereClause(filters.conditions);
+
+    const result = await pool.query(
+      `
+      SELECT c.name AS category, COUNT(er.id) AS count
+      FROM email_records er
+      JOIN categories c ON er.category_id = c.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY c.name
+      ORDER BY count DESC
+      `,
+      filters.params
+    );
+    const data = GetTopIssueCategoriesResponse.parse(
+      result.rows.map((r) => ({
+        category: r.category,
+        count: Number(r.count),
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching top issue categories:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/root-cause-distribution", async (req, res) => {
+  try {
+    const filters = buildDashboardFilters(req.query as Record<string, unknown>);
+    const extraConditions = [...filters.conditions];
+    extraConditions.push(`er.root_cause IS NOT NULL`);
+    extraConditions.push(`er.root_cause != 'N/A'`);
+    const wc = whereClause(extraConditions);
+
+    const result = await pool.query(
+      `
+      SELECT er.root_cause AS cause, COUNT(er.id) AS count
+      FROM email_records er
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY er.root_cause
+      ORDER BY count DESC
+      `,
+      filters.params
+    );
+    const data = GetRootCauseDistributionResponse.parse(
+      result.rows.map((r) => ({
+        cause: r.cause,
+        count: Number(r.count),
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching root cause distribution:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/emails", async (req, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const filters = buildDashboardFilters(query);
+    let { conditions, params, paramIdx } = filters;
+
+    const { owner, mailbox } = req.query;
+    if (owner && owner !== "all") {
+      conditions.push(`er.owner = $${paramIdx++}`);
+      params.push(owner);
+    }
+    if (mailbox && mailbox !== "all") {
+      conditions.push(`er.mailbox = $${paramIdx++}`);
+      params.push(mailbox);
+    }
+
+    const wc = whereClause(conditions);
+
+    const result = await pool.query(
+      `
+      SELECT
+        er.ref_code AS id,
+        er.subject,
+        COALESCE(er.ai_summary, '') AS ai_summary,
+        COALESCE(c.name, '') AS category,
+        COALESCE(er.type, '') AS type,
+        COALESCE(p.name, '') AS priority,
+        COALESCE(er.owner, '') AS owner,
+        COALESCE(t.name, '') AS team,
+        COALESCE(es.name, '') AS status,
+        COALESCE(sl.name, '') AS sla_status,
+        COALESCE(CAST(er.delay_hours AS float), 0) AS delay_hours,
+        COALESCE(er.root_cause, '') AS root_cause,
+        er.created_at,
+        er.last_action_at,
+        COALESCE(er.mailbox, '') AS mailbox
+      FROM email_records er
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      ${wc}
+      ORDER BY er.created_at DESC
+      `,
+      params
+    );
+
+    const data = GetEmailRecordsResponse.parse(
+      result.rows.map((r) => ({
+        id: r.id,
+        subject: r.subject,
+        aiSummary: r.ai_summary,
+        category: r.category,
+        type: r.type,
+        priority: r.priority,
+        owner: r.owner,
+        team: r.team,
+        status: r.status,
+        slaStatus: r.sla_status,
+        delayHours: Number(r.delay_hours),
+        rootCause: r.root_cause,
+        createdTime: new Date(r.created_at).toISOString(),
+        lastActionTime: new Date(r.last_action_at).toISOString(),
+        mailbox: r.mailbox,
+      }))
+    );
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching emails:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/ai-insights", async (_req, res) => {
+  try {
+    const needsAttention = await pool.query(`
+      SELECT ref_code, subject, sla_status, delay_hours, team
+      FROM v_needs_attention
+      ORDER BY CAST(delay_hours AS numeric) DESC
+      LIMIT 5
+    `);
+
+    const delayedCats = await pool.query(`
+      SELECT category, count FROM v_delayed_by_category ORDER BY count DESC LIMIT 3
+    `);
+
+    const teamBacklog = await pool.query(`
+      SELECT team_name, open_count FROM v_team_overview ORDER BY open_count DESC LIMIT 3
+    `);
+
+    const data = GetAiInsightsResponse.parse({
+      mainBottleneck:
+        teamBacklog.rows.length > 0
+          ? `${teamBacklog.rows[0].team_name} team has the highest backlog with ${teamBacklog.rows[0].open_count} open emails. ` +
+            (delayedCats.rows.length > 0
+              ? `Top delayed category: ${delayedCats.rows[0].category} (${delayedCats.rows[0].count} delayed).`
+              : "No delayed categories found.")
+          : "No team backlog data available.",
+      highDelayCategories: delayedCats.rows.map(
+        (r) => `${r.category} (${r.count} delayed)`
+      ),
+      highBacklogTeams: teamBacklog.rows.map(
+        (r) => `${r.team_name} (${r.open_count} open)`
+      ),
+      likelyToEscalate: needsAttention.rows.map(
+        (r) =>
+          `${r.ref_code}: ${r.subject.substring(0, 60)} – ${r.sla_status}, ${Number(r.delay_hours).toFixed(1)}h delay`
+      ),
+      suggestedFocusAreas: [
+        ...(teamBacklog.rows.length > 0
+          ? [`Review ${teamBacklog.rows[0].team_name} team capacity – highest backlog`]
+          : []),
+        ...(delayedCats.rows.length > 0
+          ? [`Prioritize ${delayedCats.rows[0].category} resolution to reduce delays`]
+          : []),
+        ...(needsAttention.rows.length > 0
+          ? [`Address ${needsAttention.rows.length} emails needing immediate attention`]
+          : []),
+        "Monitor SLA warning emails to prevent escalations",
+      ],
+      lastUpdated: new Date().toISOString(),
+    });
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching AI insights:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
 });
 
 export default router;

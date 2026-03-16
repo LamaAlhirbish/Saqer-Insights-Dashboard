@@ -67,12 +67,14 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
 
 - `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
+- `src/schema/index.ts` — all table definitions: sections, teams, escalation_levels, email_statuses, priorities, sla_levels, categories, email_groups, sla_email_groups, users, user_team_access, email_records, email_journey_steps
+- `src/seed.ts` — seeds initial lookup data and sample email records, creates a default admin user with a bcrypt-hashed password
+- `src/views.ts` — creates database views: v_team_overview, v_dashboard_kpis, v_email_volume_trend, v_emails_by_escalation, v_delayed_by_category, v_needs_attention, v_sla_warning
 - `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
 - Exports: `.` (pool, db, schema), `./schema` (schema only)
+- Dependencies: bcryptjs for password hashing
 
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`. Seed: `pnpm --filter @workspace/db run seed`. Views: `pnpm --filter @workspace/db run views`.
 
 ### `lib/api-spec` (`@workspace/api-spec`)
 

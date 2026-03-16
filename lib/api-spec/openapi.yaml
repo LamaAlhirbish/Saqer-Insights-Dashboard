@@ -11,6 +11,10 @@ tags:
     description: Health operations
   - name: dashboard
     description: Dashboard data operations
+  - name: lookups
+    description: Lookup data operations
+  - name: auth
+    description: Authentication operations
 paths:
   /healthz:
     get:
@@ -79,6 +83,20 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CategoryCount"
+  /dashboard/emails-by-escalation:
+    get:
+      operationId: getEmailsByEscalation
+      tags: [dashboard]
+      summary: Get emails grouped by escalation level
+      responses:
+        "200":
+          description: Emails by escalation level
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EscalationCount"
   /dashboard/emails-by-priority:
     get:
       operationId: getEmailsByPriority
@@ -208,6 +226,117 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AiInsights"
+  /teams:
+    get:
+      operationId: getTeams
+      tags: [lookups]
+      summary: Get all teams
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Optional user ID for privilege-aware filtering
+      responses:
+        "200":
+          description: List of teams
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Team"
+  /sections:
+    get:
+      operationId: getSections
+      tags: [lookups]
+      summary: Get all sections
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Optional user ID for privilege-aware filtering
+      responses:
+        "200":
+          description: List of sections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Section"
+  /filter-options:
+    get:
+      operationId: getFilterOptions
+      tags: [lookups]
+      summary: Get filter options (categories, priorities, statuses, SLA levels)
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Optional user ID for privilege-aware filtering
+      responses:
+        "200":
+          description: Filter options
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilterOptions"
+  /auth/me:
+    get:
+      operationId: getAuthMe
+      tags: [auth]
+      summary: Get current authenticated user
+      responses:
+        "200":
+          description: Current user info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+  /auth/forgot-password:
+    post:
+      operationId: postForgotPassword
+      tags: [auth]
+      summary: Request password reset email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: Password reset email sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+  /auth/reset-password:
+    post:
+      operationId: postResetPassword
+      tags: [auth]
+      summary: Reset password with token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
 components:
   schemas:
     HealthStatus:
@@ -308,6 +437,19 @@ components:
       required:
         - category
         - count
+    EscalationCount:
+      type: object
+      properties:
+        name:
+          type: string
+        count:
+          type: integer
+        color:
+          type: string
+      required:
+        - name
+        - count
+        - color
     PriorityCount:
       type: object
       properties:
@@ -436,3 +578,125 @@ components:
         - likelyToEscalate
         - suggestedFocusAreas
         - lastUpdated
+    Team:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        mailboxEmail:
+          type: string
+          nullable: true
+        sectionName:
+          type: string
+        sectionId:
+          type: integer
+      required:
+        - id
+        - name
+        - sectionName
+        - sectionId
+    Section:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+        - id
+        - name
+    FilterOptions:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        priorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItemWithColor"
+        statuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItem"
+        slaLevels:
+          type: array
+          items:
+            $ref: "#/components/schemas/LookupItemWithColor"
+      required:
+        - categories
+        - priorities
+        - statuses
+        - slaLevels
+    LookupItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      required:
+        - id
+        - name
+    LookupItemWithColor:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        color:
+          type: string
+      required:
+        - id
+        - name
+        - color
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        fullName:
+          type: string
+          nullable: true
+        role:
+          type: string
+        isActive:
+          type: boolean
+      required:
+        - id
+        - username
+        - email
+        - role
+        - isActive
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+      required:
+        - email
+    ResetPasswordRequest:
+      type: object
+      properties:
+        token:
+          type: string
+        newPassword:
+          type: string
+      required:
+        - token
+        - newPassword
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
