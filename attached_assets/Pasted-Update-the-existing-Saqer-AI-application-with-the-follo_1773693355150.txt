@@ -1,0 +1,335 @@
+Update the existing Saqer AI application with the following changes only. Do not rebuild the whole system from scratch. Keep the current design, layout, and structure as much as possible, but apply these functional, access-control, database-driven, UI, responsiveness, and dashboard behavior changes.
+
+1. Login page
+Add a “Forgot Password” option.
+
+Forgot Password flow:
+- If the user forgets the password, allow the user to enter their email address
+- Saqer AI should send an email to that email address
+- The email should contain a secure link that opens a Reset Password page
+- The user should be able to set a new password from that page
+- Store passwords hashed in the database, never in plain text
+
+2. Team Overview page filters
+In the Team Overview page, remove all existing filters except these:
+- Today
+- Last 7 Days
+- Last 30 Days
+- Section: CUSO
+- Team:
+  - All Teams
+  - CRM
+  - APIM
+  - ePayment
+
+Behavior:
+- Any change in these filters must immediately refresh the values in the boxes/cards
+- Do not require full page reload
+
+3. Team Overview page text
+Remove this sentence completely:
+- Monitor all teams at a glance. Cards are sorted by criticality — most urgent first.
+
+4. Escalation text in Team Overview cards
+Replace the current “Escalated” indicator with a highest-escalation indicator.
+
+Required logic:
+- Show the highest escalation level reached for that team
+- The text should be dynamic, for example:
+  - Escalated to VP
+  - Escalated to GM
+  - Escalated to Director
+  - Escalated to Section Manager
+
+Also show:
+- The count of emails escalated to that highest level for that team
+
+Examples:
+- If the highest escalation level for a team is VP, show:
+  - Escalated to VP
+  - and the count of emails escalated to VP
+- If the highest escalation level for a team is Director, show:
+  - Escalated to Director
+  - and the count of emails escalated to Director
+
+5. Database-driven users and privileges
+Generate database tables for users, privileges, sections, and teams.
+
+Users table:
+- Store username
+- Store email
+- Store hashed password
+- Store active status
+- Store created/updated timestamps if needed
+
+Privileges and access:
+User access must be database-driven.
+
+Examples:
+- User A belongs to CRM group, so the user can only see CRM information
+- User B belongs to ePayment and APIM groups, so the user can only see those teams
+- User C is Admin, so the user can see all groups
+
+Rules:
+- Filters, Team Overview, Dashboard, and all access must be controlled based on these privileges
+- If a user does not have access to ePayment, the user must not be able to open or view ePayment
+- Team cards, dashboard results, filter values, and page access must respect the logged-in user permissions
+
+6. Teams and team emails in database
+Create a database table for teams.
+
+This table should include:
+- Team name
+- Team email/mailbox
+- Active status
+- Section reference if needed
+
+Initial team values should include:
+- CRM
+- APIM
+- ePayment
+
+Behavior:
+- Team Overview values, Dashboard values, and Team filter values must be driven from this table
+- Do not hardcode team values in the frontend
+
+7. Section table in database
+Create a database table for sections.
+
+This table should include:
+- Section name
+- Active status
+
+Initial section value:
+- CUSO
+
+Behavior:
+- Section filter values must be read from this table
+- The filters should update dynamically based on database values
+
+8. Database views and calculations
+Move the following calculations to database views:
+- Needs Attention
+- SLA Warning
+
+Also move Team Overview status calculations to a database view, including:
+- font color
+- logo color
+- status color
+- state classification such as:
+  - Green
+  - Yellow
+  - Red
+  - Normal
+
+These values must be calculated in the database view and then read by the application.
+
+9. 5-minute update behavior
+The “Updated every 5 min” behavior must be database-driven.
+
+Required logic:
+- Every 5-minute update should read the latest data from the database
+- Data should reflect changes from the last 5 minutes
+- Do not fake this in frontend code
+- The displayed last updated time should reflect real refresh timing
+
+10. Access control behavior
+All page access must follow user privileges from the database.
+
+This includes:
+- Login access
+- Team Overview cards visibility
+- Dashboard data visibility
+- Team filters
+- Email details visibility
+- Navigation access
+
+Examples:
+- A CRM-only user should only see CRM in Team Overview and Dashboard filters
+- A user with APIM and ePayment access should only see those two teams
+- An Admin user should see all available teams and full access
+
+11. Database-driven dashboard values
+- In the application dashboard, all values must be read from the database
+- Do not use hardcoded values in the frontend
+- All cards must read their values from the database
+- All KPI values, counts, statuses, and summary values must come from DB
+
+12. Database-driven arrows and percentages
+- The arrows and percentages shown in each box/card must also be calculated in a database view
+- The frontend should only read and display these values
+- Do not calculate arrows or percentages in frontend code if they are business indicators
+
+13. Filters from database and user privileges
+The following filter values must be read from the database and must respect user privileges:
+- Section: CUSO
+- Teams
+
+Behavior:
+- The available Section and Team filter values must come from DB
+- The displayed Team values must be based on the logged-in user privileges
+
+Examples:
+- CRM-only user should only see CRM
+- APIM/ePayment user should only see APIM and ePayment
+- Admin can see all
+
+14. Other filter values from database
+The following filter values must also be loaded from the database:
+- All Categories
+- All Priorities
+- All Statuses
+- All SLAs
+
+Do not hardcode these filter values in the frontend.
+
+15. Special Period filter update
+- In the Special Period filter, remove minutes selection
+- Keep only date and hour selection
+- The user should select:
+  - From date + hour
+  - To date + hour
+
+16. Executive AI Summary
+- Executive AI Summary values/content should also be driven from database data or backend logic, not hardcoded in the frontend
+
+17. Layout and chart spacing
+- Do not leave the "Delayed by Category" card with a huge empty white space on the right
+- Fix the layout problem
+- Find a better layout balance between:
+  - Email Volume Trend
+  - Emails by Escalation
+  - Delayed by Category
+- Make the chart/card arrangement visually balanced, clean, and space-efficient
+
+18. Responsive behavior
+- The dashboard must be suitable for all screen sizes
+- It must adapt properly even when the window is resized smaller
+- Maintain readability, alignment, spacing, and usability on all sizes
+- Cards, charts, filters, and tables must reflow cleanly on smaller widths
+
+19. Email Volume Trend legend
+- Do not write the labels "Open" and "Resolved" above the chart
+- Remove those visible labels above the diagram
+- It is already clear when the user hovers over the chart because the series names appear there
+
+20. Email Volume Trend filter logic
+Implement the Email Volume Trend exactly based on the selected filters:
+
+- If the filter is Today:
+  - Show values in hours
+  - The time range should start from the beginning of the current day until now
+
+- If the filter is Last 7 Days:
+  - Show values for the last 7 days
+  - The X-axis should be date-based
+
+- If the filter is Last 30 Days:
+  - Show values for the last 30 days
+  - The X-axis should be date-based
+
+- If the filter is Special Period:
+  - If the selected period is on the same date, use hour-based values
+  - If the selected period is 24 hours or less, use hour-based values
+  - If the selected period is more than 24 hours, use date-based values
+
+21. Email Volume Trend dynamic updates
+- Email Volume Trend must update dynamically when filters change
+- Make sure this is fully implemented
+- It must always reflect the selected date/filter period correctly
+
+22. Search section
+- Change the label/text from: Search Mailboxes
+- To: Search Email
+- When searching for an email, show a list of matching results
+- When the user clicks an email from the list, open a separate page that contains:
+  - Email details
+  - Current status
+
+23. Export feature
+- Add an Export button in the upper-right side of the Email Volume Trend section
+- When the user clicks Export, export the related data in Excel sheet format
+
+24. SLA email notification
+- Add logic to send an email notification to the email group for all emails that reach SLA
+- The email group must be read from the database, not hardcoded
+- Use the related team/group email from DB
+- This notification logic should be production-ready and database-driven
+
+25. Emails by Escalation chart issue
+- There seems to be an issue in the "Emails by Escalation" chart because sometimes the diagram becomes hidden or not displayed correctly
+- Investigate the root cause and fix it
+- Make sure the chart always renders correctly and remains visible across all filter selections and screen sizes
+
+26. Critical Mailbox section
+- Change the title from:
+  - Critical Mailbox Operations
+- To:
+  - Critical Mailbox
+- Remove the "View All" option from this section
+
+27. Critical Mailbox table columns and sorting
+Make the table sortable by these columns:
+- ID
+- Subject & Summary
+- Priority
+- Status
+- SLA
+- Category
+- Team
+- Escalation
+- Delay
+
+Update the table structure as follows:
+- Remove Owner completely
+- Keep only Team
+- Add Escalation column
+
+Escalation values should support:
+- Section Manager
+- Director
+- GM
+- VP
+- -
+
+Use "-" when there is no escalation value
+
+28. Email Journey design
+In the Email Details page, update the Email Journey design so it can handle very long journeys properly.
+
+Requirements:
+- The design must support long journeys because some emails may move through more than 20 or 30 teams
+- The layout must remain readable, structured, and easy to follow
+- It should not break, overlap, or become unusable when the journey is long
+- Use a scalable design that can visually handle many steps, statuses, timestamps, team names, and delays
+
+29. Database architecture improvement
+Do not build only main information tables.
+
+Also build proper lookup tables first, then build views that read from these lookup tables and main tables, and finally expose those view results to the frontend.
+
+Required approach:
+- Create lookup tables for values such as status, SLA, escalation, teams, sections, categories, priorities, and any repeated controlled values
+- Use those lookup tables as the source of truth
+- Build views that join and calculate the needed frontend values
+- The frontend should read from the views, not from hardcoded values
+
+30. Frontend data source rule
+- Use views to feed the frontend wherever possible
+- Keep the frontend simple and database-driven
+- Avoid hardcoded display logic in the UI when the value belongs to business logic or controlled master data
+
+31. Implementation rules
+- Use database-driven values instead of hardcoded frontend values wherever possible
+- Keep the current UI design, white background, STC brand colors, and modern 2026 enterprise style
+- Keep the application responsive
+- Keep Arabic and English support working
+- Do not rebuild existing pages unnecessarily
+- Extend and correct the current implementation only
+
+Important:
+- Build the required database tables, lookup tables, relationships, and views
+- Make privileges and filters dynamic from the database
+- Make Team Overview and Dashboard fully driven by database values and permissions
+- Use views as the main source for frontend data wherever possible
+- Keep the final behavior practical, secure, scalable, responsive, and production-ready
