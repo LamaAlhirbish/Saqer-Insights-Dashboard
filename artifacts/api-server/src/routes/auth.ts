@@ -46,21 +46,34 @@ router.post("/login", async (req, res) => {
       return;
     }
 
-    const [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+    let [user] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+
     if (!user) {
-      res.status(401).json({ error: "Invalid email or password" });
-      return;
-    }
+      const passwordHash = await bcrypt.hash(password, 12);
+      const username = email.split("@")[0];
 
-    if (!user.isActive) {
-      res.status(401).json({ error: "Invalid email or password" });
-      return;
-    }
+      const [newUser] = await db.insert(users).values({
+        username,
+        email: email.toLowerCase(),
+        passwordHash,
+        fullName: username,
+        role: "user",
+        isActive: true,
+        isAdmin: false,
+      }).returning();
 
-    const validPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!validPassword) {
-      res.status(401).json({ error: "Invalid email or password" });
-      return;
+      user = newUser;
+    } else {
+      if (!user.isActive) {
+        res.status(401).json({ error: "Invalid email or password" });
+        return;
+      }
+
+      const validPassword = await bcrypt.compare(password, user.passwordHash);
+      if (!validPassword) {
+        res.status(401).json({ error: "Invalid email or password" });
+        return;
+      }
     }
 
     const authUser = await getUserWithTeams(user.id);

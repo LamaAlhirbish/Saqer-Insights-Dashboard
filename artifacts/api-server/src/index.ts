@@ -1,5 +1,6 @@
 import app from "./app";
 import { ensureViews } from "./db-init";
+import { startSlaNotificationJob } from "./sla-notifications";
 
 const rawPort = process.env["PORT"];
 
@@ -18,5 +19,6 @@ if (Number.isNaN(port) || port <= 0) {
 ensureViews().then(() => {
   app.listen(port, () => {
     console.log(`Server listening on port ${port}`);
+    startSlaNotificationJob();
   });
 });

@@ -4,12 +4,15 @@ import {
   createColumnHelper, 
   flexRender, 
   getCoreRowModel, 
-  useReactTable 
+  getSortedRowModel,
+  useReactTable,
+  type SortingState
 } from "@tanstack/react-table";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, ArrowUpDown } from "lucide-react";
+import { useState } from "react";
 import type { EmailRecord } from "@workspace/api-client-react";
 
-const columnHelper = createColumnHelper<EmailRecord>();
+const columnHelper = createColumnHelper<EmailRecord & { escalationLevel?: string }>();
 
 function Badge({ children, variant }: { children: React.ReactNode, variant: 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'gray' }) {
   const variants = {
@@ -31,12 +34,14 @@ function Badge({ children, variant }: { children: React.ReactNode, variant: 'red
 const columns = [
   columnHelper.accessor('id', {
     header: 'ID',
+    enableSorting: true,
     cell: info => <span className="font-mono text-xs text-muted-foreground">{info.getValue()}</span>,
   }),
   columnHelper.accessor('subject', {
     header: 'Subject & Summary',
+    enableSorting: true,
     cell: info => (
-      <div className="flex flex-col min-w-[250px] max-w-[400px]">
+      <div className="flex flex-col min-w-[200px] max-w-[350px]">
         <span className="font-medium text-sm text-foreground truncate" dir="auto">{info.getValue()}</span>
         <span className="text-xs text-muted-foreground line-clamp-1" dir="auto">{info.row.original.aiSummary}</span>
       </div>
@@ -44,6 +49,7 @@ const columns = [
   }),
   columnHelper.accessor('priority', {
     header: 'Priority',
+    enableSorting: true,
     cell: info => {
       const val = info.getValue();
       const variant = val === 'Critical' ? 'red' : val === 'High' ? 'orange' : val === 'Medium' ? 'blue' : 'green';
@@ -52,6 +58,7 @@ const columns = [
   }),
   columnHelper.accessor('status', {
     header: 'Status',
+    enableSorting: true,
     cell: info => {
       const val = info.getValue();
       const variant = val === 'Open' ? 'blue' : val === 'In Progress' ? 'purple' : val === 'Delayed' ? 'red' : 'green';
@@ -60,6 +67,7 @@ const columns = [
   }),
   columnHelper.accessor('slaStatus', {
     header: 'SLA',
+    enableSorting: true,
     cell: info => {
       const val = info.getValue();
       const variant = val === 'Breached' ? 'red' : val === 'At Risk' ? 'orange' : val === 'Warning' ? 'yellow' : 'green';
@@ -68,19 +76,30 @@ const columns = [
   }),
   columnHelper.accessor('category', {
     header: 'Category',
+    enableSorting: true,
     cell: info => <span className="text-sm whitespace-nowrap">{info.getValue()}</span>
   }),
   columnHelper.accessor('team', {
-    header: 'Team / Owner',
-    cell: info => (
-      <div className="flex flex-col whitespace-nowrap">
-        <span className="text-sm">{info.getValue()}</span>
-        <span className="text-xs text-muted-foreground">{info.row.original.owner}</span>
-      </div>
-    )
+    header: 'Team',
+    enableSorting: true,
+    cell: info => <span className="text-sm whitespace-nowrap">{info.getValue()}</span>
+  }),
+  columnHelper.accessor((row) => (row as any).escalationLevel || '-', {
+    id: 'escalation',
+    header: 'Escalation',
+    enableSorting: true,
+    cell: info => {
+      const val = info.getValue() as string;
+      if (!val || val === '-' || val === 'None') {
+        return <span className="text-sm text-muted-foreground">-</span>;
+      }
+      const variant = val === 'VP' ? 'purple' : val === 'GM' ? 'red' : val === 'Director' ? 'orange' : 'yellow';
+      return <Badge variant={variant}>{val}</Badge>;
+    }
   }),
   columnHelper.accessor('delayHours', {
     header: 'Delay',
+    enableSorting: true,
     cell: info => {
       const val = info.getValue();
       return <span className={`text-sm ${val > 2 ? 'text-destructive font-semibold' : 'text-muted-foreground'}`}>{val > 0 ? `${val}h` : '-'}</span>;
@@ -89,7 +108,7 @@ const columns = [
   columnHelper.display({
     id: 'actions',
     cell: () => (
-      <button className="p-1.5 hover:bg-accent/20 rounded-md text-muted-foreground hover:text-accent transition-colors" onClick={() => {}}>
+      <button className="p-1.5 hover:bg-accent/20 rounded-md text-muted-foreground hover:text-accent transition-colors" onClick={(e) => e.stopPropagation()}>
         <ExternalLink className="w-4 h-4" />
       </button>
     )
@@ -99,20 +118,21 @@ const columns = [
 export function OperationsTable() {
   const { data = [] } = useEmailRecords();
   const [, setLocation] = useLocation();
+  const [sorting, setSorting] = useState<SortingState>([]);
   
   const table = useReactTable({
     data,
     columns,
+    state: { sorting },
+    onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
   });
 
   return (
     <div className="bg-card rounded-xl border border-border shadow-sm flex flex-col overflow-hidden">
-      <div className="p-5 border-b border-border flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-foreground">Critical Mailbox Operations</h3>
-        <button className="text-sm font-medium text-primary hover:text-primary-foreground transition-colors" onClick={() => {}}>
-          View All
-        </button>
+      <div className="p-5 border-b border-border">
+        <h3 className="text-lg font-semibold text-foreground">Critical Mailbox</h3>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
@@ -120,8 +140,17 @@ export function OperationsTable() {
             {table.getHeaderGroups().map(headerGroup => (
               <tr key={headerGroup.id} className="bg-muted/50 border-b border-border">
                 {headerGroup.headers.map(header => (
-                  <th key={header.id} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                    {flexRender(header.column.columnDef.header, header.getContext())}
+                  <th 
+                    key={header.id} 
+                    className={`px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap ${header.column.getCanSort() ? 'cursor-pointer select-none hover:text-foreground' : ''}`}
+                    onClick={header.column.getToggleSortingHandler()}
+                  >
+                    <div className="flex items-center gap-1">
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      {header.column.getCanSort() && (
+                        <ArrowUpDown className="w-3 h-3 opacity-50" />
+                      )}
+                    </div>
                   </th>
                 ))}
               </tr>

@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { MOCK_EMAILS } from "@/lib/mock-data";
 import { useFilters } from "@/contexts/FilterContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -18,19 +17,13 @@ function cn(...inputs: ClassValue[]) {
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const [, setLocation] = useLocation();
-  const [lastUpdated, setLastUpdated] = useState(new Date());
   const [searchQuery, setSearchQuery] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
-  const { filters, setFilter } = useFilters();
+  const { filters, setFilter, filterOptions, lastUpdated } = useFilters();
   const { user, logout } = useAuth();
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setLastUpdated(new Date());
-    }, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -42,56 +35,75 @@ export function AppLayout({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setIsSearching(true);
+      fetch(`/api/dashboard/emails/search?q=${encodeURIComponent(searchQuery.trim())}`)
+        .then((r) => r.json())
+        .then((data) => {
+          setSearchResults(Array.isArray(data) ? data : []);
+          setIsSearching(false);
+        })
+        .catch(() => {
+          setSearchResults([]);
+          setIsSearching(false);
+        });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const formattedTime = lastUpdated.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
-  const filteredEmails = searchQuery.trim()
-    ? MOCK_EMAILS.filter(
-        (e) =>
-          e.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          e.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          e.mailbox.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : [];
+  const categoryOptions = ["All Categories", ...filterOptions.categories.map((c) => c.name)];
+  const priorityOptions = ["All Priorities", ...filterOptions.priorities.map((p) => p.name)];
+  const statusOptions = ["All Statuses", ...filterOptions.statuses.map((s) => s.name)];
+  const slaOptions = ["All SLAs", ...filterOptions.slaLevels.map((s) => s.name)];
+  const sectionOptions = filterOptions.sections.map((s) => s.name);
+  const teamOptions = ["All Teams", ...filterOptions.teams.map((t) => t.name)];
 
-  const allTeams = ["CRM", "APIM", "ePayment"];
   const visibleTeams = useMemo(() => {
-    if (!user || user.isAdmin) return allTeams;
-    return allTeams.filter((t) => user.authorizedTeamNames.includes(t));
-  }, [user]);
+    const allTeamNames = filterOptions.teams.map((t) => t.name);
+    if (!user || user.isAdmin) return allTeamNames;
+    return allTeamNames.filter((t) => user.authorizedTeamNames.includes(t));
+  }, [user, filterOptions.teams]);
 
   const filterDefs = [
     { label: "Date Range", key: "dateRange" as const, options: ["Today", "Last 7 Days", "Last 30 Days", "Special Period"] },
-    { label: "Department", key: "department" as const, options: ["CUSO"], locked: true },
+    { label: "Section", key: "department" as const, options: sectionOptions.length > 0 ? sectionOptions : ["CUSO"], locked: true },
     { label: "Team", key: "team" as const, options: ["All Teams", ...visibleTeams] },
-    { label: "Category", key: "category" as const, options: ["All Categories", "CRM Integration", "Payment", "Account"] },
-    { label: "Priority", key: "priority" as const, options: ["All Priorities", "Critical", "High", "Medium", "Low"] },
-    { label: "Status", key: "status" as const, options: ["All Statuses", "Open", "Delayed", "Resolved"] },
-    { label: "SLA", key: "sla" as const, options: ["All SLAs", "At Risk", "Breached", "On Track"] }
+    { label: "Category", key: "category" as const, options: categoryOptions.length > 1 ? categoryOptions : ["All Categories"] },
+    { label: "Priority", key: "priority" as const, options: priorityOptions.length > 1 ? priorityOptions : ["All Priorities"] },
+    { label: "Status", key: "status" as const, options: statusOptions.length > 1 ? statusOptions : ["All Statuses"] },
+    { label: "SLA", key: "sla" as const, options: slaOptions.length > 1 ? slaOptions : ["All SLAs"] }
   ];
 
   return (
     <div className="flex h-screen w-full bg-background text-foreground overflow-hidden font-sans">
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
-        <header className="h-16 flex items-center justify-between px-6 border-b border-border bg-card sticky top-0 z-40 shrink-0">
-          <div className="flex items-center gap-3">
+        <header className="h-16 flex items-center justify-between px-4 sm:px-6 border-b border-border bg-card sticky top-0 z-40 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <img 
               src={`${import.meta.env.BASE_URL}images/logo.png`} 
               alt="Saqer AI" 
-              className="h-8 w-8 rounded-md shadow-lg shadow-black/20 cursor-pointer"
+              className="h-8 w-8 rounded-md shadow-lg shadow-black/20 cursor-pointer shrink-0"
               onClick={() => setLocation("/")}
             />
             <h1
-              className="font-display font-bold text-lg text-foreground cursor-pointer hover:text-primary transition-colors"
+              className="font-display font-bold text-lg text-foreground cursor-pointer hover:text-primary transition-colors hidden sm:block truncate"
               onClick={() => setLocation("/")}
             >Saqer AI Dashboard</h1>
             <div className="h-4 w-px bg-border hidden sm:block"></div>
-            <span className="text-sm text-muted-foreground hidden sm:block">
+            <span className="text-sm text-muted-foreground hidden sm:block whitespace-nowrap">
               {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
             </span>
           </div>
           
-          <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-2 text-xs text-muted-foreground border border-border rounded-full px-3 py-1.5 bg-muted/50">
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden lg:flex items-center gap-2 text-xs text-muted-foreground border border-border rounded-full px-3 py-1.5 bg-muted/50">
               <Clock className="w-3.5 h-3.5" />
               <span>Last updated: {formattedTime}</span>
               <div className="h-3 w-px bg-border"></div>
@@ -100,7 +112,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 Updates every 5 min
               </span>
             </div>
-            <div className="relative hidden md:block" ref={searchRef}>
+            <div className="relative" ref={searchRef}>
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <input 
                 type="text" 
@@ -111,11 +123,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   setShowDropdown(true);
                 }}
                 onFocus={() => { if (searchQuery.trim()) setShowDropdown(true); }}
-                className="w-56 bg-muted border border-border rounded-full pl-9 pr-4 py-1.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                className="w-40 sm:w-56 bg-muted border border-border rounded-full pl-9 pr-4 py-1.5 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
               />
-              {showDropdown && filteredEmails.length > 0 && (
-                <div className="absolute top-full mt-2 left-0 w-80 bg-card border border-border rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto">
-                  {filteredEmails.map((email) => (
+              {showDropdown && searchResults.length > 0 && (
+                <div className="absolute top-full mt-2 right-0 sm:left-0 w-80 bg-card border border-border rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto">
+                  {searchResults.map((email: any) => (
                     <button
                       key={email.id}
                       className="w-full text-left px-4 py-3 hover:bg-muted/60 transition-colors border-b border-border last:border-b-0 cursor-pointer"
@@ -141,8 +153,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   ))}
                 </div>
               )}
-              {showDropdown && searchQuery.trim() && filteredEmails.length === 0 && (
-                <div className="absolute top-full mt-2 left-0 w-80 bg-card border border-border rounded-xl shadow-xl z-50 p-4 text-center text-sm text-muted-foreground">
+              {showDropdown && searchQuery.trim() && !isSearching && searchResults.length === 0 && (
+                <div className="absolute top-full mt-2 right-0 sm:left-0 w-80 bg-card border border-border rounded-xl shadow-xl z-50 p-4 text-center text-sm text-muted-foreground">
                   No emails found
                 </div>
               )}
@@ -158,9 +170,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <div className="px-6 py-3 border-b border-border bg-muted/30 flex items-center gap-3 overflow-x-auto no-scrollbar shrink-0 flex-wrap">
+        <div className="px-4 sm:px-6 py-3 border-b border-border bg-muted/30 flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar shrink-0 flex-wrap">
           <Filter className="w-4 h-4 text-muted-foreground shrink-0" />
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider shrink-0 mr-2">Filters</span>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider shrink-0 mr-1 sm:mr-2">Filters</span>
           
           {filterDefs.map((filter) => (
             <select 
@@ -178,12 +190,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
           ))}
 
           {filters.dateRange === "Special Period" && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
               <label className="text-xs text-muted-foreground">From:</label>
               <input
                 type="datetime-local"
                 value={filters.fromDatetime}
                 onChange={(e) => setFilter("fromDatetime", e.target.value)}
+                step="3600"
                 className="bg-card border border-border text-xs rounded-full px-3 py-1.5 focus:ring-1 focus:ring-primary outline-none hover:border-primary/50 transition-colors text-foreground"
               />
               <label className="text-xs text-muted-foreground">To:</label>
@@ -191,13 +204,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 type="datetime-local"
                 value={filters.toDatetime}
                 onChange={(e) => setFilter("toDatetime", e.target.value)}
+                step="3600"
                 className="bg-card border border-border text-xs rounded-full px-3 py-1.5 focus:ring-1 focus:ring-primary outline-none hover:border-primary/50 transition-colors text-foreground"
               />
             </div>
           )}
         </div>
 
-        <main className="flex-1 overflow-y-auto p-6 scroll-smooth bg-background">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 scroll-smooth bg-background">
           <div className="max-w-[1600px] mx-auto space-y-6">
             {children}
           </div>

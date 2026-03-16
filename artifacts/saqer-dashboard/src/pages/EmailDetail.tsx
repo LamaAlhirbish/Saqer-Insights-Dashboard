@@ -1,6 +1,6 @@
 import { useRoute, useLocation } from "wouter";
+import { useState, useEffect } from "react";
 import { AppLayout } from "@/components/layout/AppLayout";
-import { MOCK_EMAILS } from "@/lib/mock-data";
 import { EmailJourney } from "@/components/email/EmailJourney";
 import { ArrowLeft } from "lucide-react";
 import { clsx } from "clsx";
@@ -17,7 +17,35 @@ function isArabic(text: string): boolean {
 export default function EmailDetail() {
   const [, params] = useRoute("/email/:id");
   const [, setLocation] = useLocation();
-  const email = MOCK_EMAILS.find((e) => e.id === params?.id);
+  const [email, setEmail] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!params?.id) return;
+    setLoading(true);
+    fetch(`/api/dashboard/emails/search?q=${encodeURIComponent(params.id)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          const found = data.find((e: any) => e.id === params.id);
+          setEmail(found || null);
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+  }, [params?.id]);
+
+  if (loading) {
+    return (
+      <AppLayout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="animate-pulse text-muted-foreground">Loading...</div>
+        </div>
+      </AppLayout>
+    );
+  }
 
   if (!email) {
     return (
@@ -57,12 +85,13 @@ export default function EmailDetail() {
     email.slaStatus === "Breached" && "bg-red-500/20 text-red-400"
   );
 
+  const escalationLevel = email.escalationLevel || "-";
   const escalationColor = cn(
     "px-3 py-1 rounded-full text-xs font-semibold inline-block",
-    email.escalationLevel === "GM" && "bg-red-500/20 text-red-400",
-    email.escalationLevel === "VP" && "bg-orange-500/20 text-orange-400",
-    email.escalationLevel === "Director" && "bg-blue-500/20 text-blue-400",
-    email.escalationLevel === "Section Manager" && "bg-emerald-500/20 text-emerald-400"
+    escalationLevel === "GM" && "bg-red-500/20 text-red-400",
+    escalationLevel === "VP" && "bg-orange-500/20 text-orange-400",
+    escalationLevel === "Director" && "bg-blue-500/20 text-blue-400",
+    escalationLevel === "Section Manager" && "bg-emerald-500/20 text-emerald-400"
   );
 
   const subjectDir = isArabic(email.subject) ? "rtl" : "ltr";
@@ -79,9 +108,9 @@ export default function EmailDetail() {
           Back to Dashboard
         </button>
 
-        <div className="bg-card border border-border rounded-xl p-6 space-y-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
+        <div className="bg-card border border-border rounded-xl p-4 sm:p-6 space-y-6">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="min-w-0">
               <span className="text-xs font-mono text-primary">{email.id}</span>
               <h2
                 className="text-xl font-display font-bold text-foreground mt-1"
@@ -117,7 +146,7 @@ export default function EmailDetail() {
               <span className={slaColor}>{email.slaStatus}</span>
             </Detail>
             <Detail label="Escalation Level">
-              <span className={escalationColor}>{email.escalationLevel}</span>
+              <span className={escalationColor}>{escalationLevel}</span>
             </Detail>
             <Detail label="Delay" value={email.delayHours > 0 ? `${email.delayHours} hrs` : "None"} />
             <Detail label="Last Action" value={new Date(email.lastActionTime).toLocaleString()} />

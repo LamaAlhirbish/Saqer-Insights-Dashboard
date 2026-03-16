@@ -714,7 +714,8 @@ router.get("/emails", async (req, res) => {
         COALESCE(er.root_cause, '') AS root_cause,
         er.created_at,
         er.last_action_at,
-        COALESCE(er.mailbox, '') AS mailbox
+        COALESCE(er.mailbox, '') AS mailbox,
+        COALESCE(el.name, '') AS escalation_level
       FROM email_records er
       LEFT JOIN categories c ON er.category_id = c.id
       LEFT JOIN priorities p ON er.priority_id = p.id
@@ -722,34 +723,173 @@ router.get("/emails", async (req, res) => {
       LEFT JOIN email_statuses es ON er.status_id = es.id
       LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
       LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN escalation_levels el ON er.escalation_level_id = el.id
       ${wc}
       ORDER BY er.created_at DESC
       `,
       params
     );
 
-    const data = GetEmailRecordsResponse.parse(
-      result.rows.map((r) => ({
-        id: r.id,
-        subject: r.subject,
-        aiSummary: r.ai_summary,
-        category: r.category,
-        type: r.type,
-        priority: r.priority,
-        owner: r.owner,
-        team: r.team,
-        status: r.status,
-        slaStatus: r.sla_status,
-        delayHours: Number(r.delay_hours),
-        rootCause: r.root_cause,
-        createdTime: new Date(r.created_at).toISOString(),
-        lastActionTime: new Date(r.last_action_at).toISOString(),
-        mailbox: r.mailbox,
-      }))
-    );
+    const data = result.rows.map((r) => ({
+      id: r.id,
+      subject: r.subject,
+      aiSummary: r.ai_summary,
+      category: r.category,
+      type: r.type,
+      priority: r.priority,
+      owner: r.owner,
+      team: r.team,
+      status: r.status,
+      slaStatus: r.sla_status,
+      delayHours: Number(r.delay_hours),
+      rootCause: r.root_cause,
+      createdTime: new Date(r.created_at).toISOString(),
+      lastActionTime: new Date(r.last_action_at).toISOString(),
+      mailbox: r.mailbox,
+      escalationLevel: r.escalation_level || "-",
+    }));
     res.json(data);
   } catch (err) {
     console.error("Error fetching emails:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/team-overview", async (req, res) => {
+  try {
+    const query = req.query as Record<string, unknown>;
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+    let paramIdx = 1;
+
+    if (req.user && !req.user.isAdmin && req.user.authorizedTeamIds.length > 0) {
+      conditions.push(`er.team_id = ANY($${paramIdx++})`);
+      params.push(req.user.authorizedTeamIds);
+    } else if (req.user && !req.user.isAdmin && req.user.authorizedTeamIds.length === 0) {
+      conditions.push(`1 = 0`);
+    }
+
+    if (query.section && query.section !== "all") {
+      conditions.push(`s.name = $${paramIdx++}`);
+      params.push(query.section);
+    }
+    if (query.team && query.team !== "all" && query.team !== "All Teams") {
+      conditions.push(`t.name = $${paramIdx++}`);
+      params.push(query.team);
+    }
+    if (query.dateRange === "Last 7 Days") {
+      conditions.push(`er.created_at >= (CURRENT_TIMESTAMP - INTERVAL '7 days')`);
+    } else if (query.dateRange === "Last 30 Days") {
+      conditions.push(`er.created_at >= (CURRENT_TIMESTAMP - INTERVAL '30 days')`);
+    } else if (query.dateRange === "Special Period") {
+      if (query.fromDatetime) {
+        conditions.push(`er.created_at >= $${paramIdx++}`);
+        params.push(query.fromDatetime);
+      }
+      if (query.toDatetime) {
+        conditions.push(`er.created_at <= $${paramIdx++}`);
+        params.push(query.toDatetime);
+      }
+    } else {
+      conditions.push(`er.created_at >= CURRENT_DATE`);
+    }
+
+    const wc = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const result = await pool.query(
+      `
+      SELECT
+        t.name AS team_name,
+        COUNT(er.id) AS total_emails,
+        COUNT(er.id) FILTER (WHERE es.name IN ('Open','In Progress')) AS open_emails,
+        COUNT(er.id) FILTER (WHERE es.name = 'Delayed') AS delayed_emails,
+        COUNT(er.id) FILTER (WHERE p.level >= 3) AS high_priority_emails,
+        COUNT(er.id) FILTER (WHERE sl.name IN ('At Risk','Breached')) AS emails_at_sla_risk,
+        COUNT(er.id) FILTER (WHERE es.name = 'Resolved') AS resolved_emails,
+        COUNT(er.id) FILTER (WHERE er.escalation_level_id IS NOT NULL) AS escalated_emails,
+        COALESCE(
+          ROUND(AVG(EXTRACT(EPOCH FROM (er.last_action_at - er.created_at)) / 3600.0)::numeric, 1),
+          0
+        ) AS avg_response_time_hours
+      FROM email_records er
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY t.name
+      ORDER BY t.name
+      `,
+      params
+    );
+
+    const escalationResult = await pool.query(
+      `
+      SELECT
+        t.name AS team_name,
+        el.name AS escalation_level,
+        el.level AS escalation_order,
+        COUNT(er.id) AS esc_count
+      FROM email_records er
+      JOIN teams t ON er.team_id = t.id
+      JOIN escalation_levels el ON er.escalation_level_id = el.id
+      LEFT JOIN sections s ON t.section_id = s.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      ${wc}
+      GROUP BY t.name, el.name, el.level
+      ORDER BY t.name, el.level DESC
+      `,
+      params
+    );
+
+    const escalationMap: Record<string, { level: string; count: number }> = {};
+    for (const row of escalationResult.rows) {
+      if (!escalationMap[row.team_name]) {
+        escalationMap[row.team_name] = { level: row.escalation_level, count: Number(row.esc_count) };
+      }
+    }
+
+    const data = result.rows.map((r) => {
+      const total = Number(r.total_emails);
+      const delayed = Number(r.delayed_emails);
+      const slaRisk = Number(r.emails_at_sla_risk);
+      const escalated = Number(r.escalated_emails);
+      const delayRate = total > 0 ? delayed / total : 0;
+      const slaRate = total > 0 ? slaRisk / total : 0;
+
+      let slaHealth = "Good";
+      if (slaRate > 0.15 || delayRate > 0.15) slaHealth = "Critical";
+      else if (slaRate > 0.05 || delayRate > 0.05) slaHealth = "Warning";
+
+      let overallStatus = "Stable";
+      if (slaHealth === "Critical" || escalated > 5) overallStatus = "Critical";
+      else if (slaHealth === "Warning" || escalated > 2) overallStatus = "Needs Attention";
+
+      const esc = escalationMap[r.team_name];
+
+      return {
+        teamName: r.team_name,
+        totalEmails: total,
+        openEmails: Number(r.open_emails),
+        delayedEmails: delayed,
+        highPriorityEmails: Number(r.high_priority_emails),
+        emailsAtSlaRisk: slaRisk,
+        resolvedEmails: Number(r.resolved_emails),
+        escalatedEmails: escalated,
+        avgResponseTimeHours: Number(r.avg_response_time_hours),
+        slaHealth,
+        overallStatus,
+        highestEscalationLevel: esc ? esc.level : "-",
+        highestEscalationCount: esc ? esc.count : 0,
+      };
+    });
+
+    res.json(data);
+  } catch (err) {
+    console.error("Error fetching team overview:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -846,6 +986,75 @@ router.get("/ai-insights", async (req, res) => {
     res.json(data);
   } catch (err) {
     console.error("Error fetching AI insights:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.get("/emails/search", async (req, res) => {
+  try {
+    const q = (req.query.q as string || "").trim();
+    if (!q) {
+      return res.json([]);
+    }
+
+    const result = await pool.query(
+      `
+      SELECT
+        er.ref_code AS id,
+        er.subject,
+        COALESCE(er.ai_summary, '') AS ai_summary,
+        COALESCE(c.name, '') AS category,
+        COALESCE(er.type, '') AS type,
+        COALESCE(p.name, '') AS priority,
+        COALESCE(er.owner, '') AS owner,
+        COALESCE(t.name, '') AS team,
+        COALESCE(es.name, '') AS status,
+        COALESCE(sl.name, '') AS sla_status,
+        COALESCE(CAST(er.delay_hours AS float), 0) AS delay_hours,
+        COALESCE(er.root_cause, '') AS root_cause,
+        er.created_at,
+        er.last_action_at,
+        COALESCE(er.mailbox, '') AS mailbox,
+        COALESCE(el.name, '') AS escalation_level
+      FROM email_records er
+      LEFT JOIN categories c ON er.category_id = c.id
+      LEFT JOIN priorities p ON er.priority_id = p.id
+      LEFT JOIN teams t ON er.team_id = t.id
+      LEFT JOIN email_statuses es ON er.status_id = es.id
+      LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
+      LEFT JOIN escalation_levels el ON er.escalation_level_id = el.id
+      WHERE
+        er.ref_code ILIKE $1
+        OR er.subject ILIKE $1
+        OR er.mailbox ILIKE $1
+        OR er.ai_summary ILIKE $1
+      ORDER BY er.created_at DESC
+      LIMIT 20
+      `,
+      [`%${q}%`]
+    );
+
+    const data = result.rows.map((r) => ({
+      id: r.id,
+      subject: r.subject,
+      aiSummary: r.ai_summary,
+      category: r.category,
+      type: r.type,
+      priority: r.priority,
+      owner: r.owner,
+      team: r.team,
+      status: r.status,
+      slaStatus: r.sla_status,
+      delayHours: Number(r.delay_hours),
+      rootCause: r.root_cause,
+      createdTime: new Date(r.created_at).toISOString(),
+      lastActionTime: new Date(r.last_action_at).toISOString(),
+      mailbox: r.mailbox,
+      escalationLevel: r.escalation_level || "-",
+    }));
+    res.json(data);
+  } catch (err) {
+    console.error("Error searching emails:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
