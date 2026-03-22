@@ -4,7 +4,8 @@ import {
   Search,
   Filter,
   Clock,
-  LogOut
+  LogOut,
+  Users
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -160,6 +161,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
               )}
             </div>
             <span className="text-sm text-muted-foreground hidden sm:block">Hi {user?.fullName || "User"}</span>
+            {(user?.isAdmin || user?.canManageUsers) && (
+              <button
+                onClick={() => setLocation("/users")}
+                className="flex items-center gap-1.5 p-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                title="User Management"
+              >
+                <Users className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={async () => { await logout(); setLocation("/login"); }}
               className="flex items-center gap-1.5 p-1.5 rounded-full text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"

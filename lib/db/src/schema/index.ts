@@ -96,6 +96,7 @@ export const users = pgTable(
     fullName: varchar("full_name", { length: 200 }),
     role: varchar("role", { length: 50 }).notNull().default("user"),
     isAdmin: boolean("is_admin").notNull().default(false),
+    canManageUsers: boolean("can_manage_users").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),

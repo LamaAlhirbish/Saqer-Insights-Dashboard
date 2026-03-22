@@ -11,6 +11,7 @@ export interface AuthUser {
   fullName: string;
   role: string;
   isAdmin: boolean;
+  canManageUsers: boolean;
   authorizedTeamIds: number[];
   authorizedTeamNames: string[];
   authorizedSectionIds: number[];

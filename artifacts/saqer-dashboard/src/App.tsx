@@ -12,6 +12,7 @@ import Login from "@/pages/Login";
 import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
 import EmailDetail from "@/pages/EmailDetail";
+import UserManagement from "@/pages/UserManagement";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -42,6 +43,9 @@ function Router() {
       </Route>
       <Route path="/settings">
         <ProtectedRoute><PlaceholderPage title="System Settings" /></ProtectedRoute>
+      </Route>
+      <Route path="/users">
+        <ProtectedRoute><UserManagement /></ProtectedRoute>
       </Route>
       <Route component={NotFound} />
     </Switch>

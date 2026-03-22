@@ -31,6 +31,7 @@ async function getUserWithTeams(userId: number): Promise<AuthUser | null> {
     fullName: user.fullName || user.username,
     role: user.role,
     isAdmin: user.isAdmin,
+    canManageUsers: user.canManageUsers ?? false,
     authorizedTeamIds: teamAccess.map((t) => t.teamId),
     authorizedTeamNames: teamAccess.map((t) => t.teamName),
     authorizedSectionIds: uniqueSectionIds,
