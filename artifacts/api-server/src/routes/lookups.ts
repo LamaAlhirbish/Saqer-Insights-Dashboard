@@ -97,12 +97,26 @@ router.get("/filter-options", async (req, res) => {
       teamsRes = await pool.query(`SELECT id, name FROM teams ORDER BY name`);
     }
 
+    let sectionsRes;
+    if (!isAdmin && user) {
+      sectionsRes = await pool.query(
+        `SELECT DISTINCT s.id, s.name
+         FROM sections s
+         JOIN user_team_access uta ON uta.section_id = s.id AND uta.user_id = $1
+         ORDER BY s.name`,
+        [user.id]
+      );
+    } else {
+      sectionsRes = await pool.query(`SELECT id, name FROM sections ORDER BY name`);
+    }
+
     const response: Record<string, unknown> = {
       categories: categoriesRes.rows,
       priorities: prioritiesRes.rows,
       statuses: statusesRes.rows,
       slaLevels: slaRes.rows,
       teams: teamsRes.rows,
+      sections: sectionsRes.rows,
     };
 
     res.json(response);

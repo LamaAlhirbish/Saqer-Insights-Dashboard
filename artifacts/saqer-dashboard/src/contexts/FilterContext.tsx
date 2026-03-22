@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, ReactNode, useMemo } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode, useMemo, useCallback } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 
 export interface FilterValues {
   dateRange: string;
@@ -63,29 +64,35 @@ const defaultFilterOptions: FilterOptionsData = {
 const FilterContext = createContext<FilterContextType | null>(null);
 
 export function FilterProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [filters, setFilters] = useState<FilterValues>(defaultFilters);
   const [filterOptions, setFilterOptions] = useState<FilterOptionsData>(defaultFilterOptions);
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [refreshKey, setRefreshKey] = useState(0);
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/filter-options").then((r) => r.json()),
-      fetch("/api/teams").then((r) => r.json()),
-      fetch("/api/sections").then((r) => r.json()),
-    ])
-      .then(([opts, teams, sections]) => {
+  const fetchOptions = useCallback(() => {
+    fetch("/api/filter-options")
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((opts) => {
         setFilterOptions({
-          categories: opts.categories || [],
-          priorities: opts.priorities || [],
-          statuses: opts.statuses || [],
-          slaLevels: opts.slaLevels || [],
-          teams: teams || [],
-          sections: sections || [],
+          categories: Array.isArray(opts.categories) ? opts.categories : [],
+          priorities: Array.isArray(opts.priorities) ? opts.priorities : [],
+          statuses: Array.isArray(opts.statuses) ? opts.statuses : [],
+          slaLevels: Array.isArray(opts.slaLevels) ? opts.slaLevels : [],
+          teams: Array.isArray(opts.teams) ? opts.teams : [],
+          sections: Array.isArray(opts.sections) ? opts.sections : [],
         });
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    fetchOptions();
+  }, [user, fetchOptions]);
 
   useEffect(() => {
     const interval = setInterval(() => {
