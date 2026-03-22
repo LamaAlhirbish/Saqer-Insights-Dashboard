@@ -132,7 +132,7 @@ export default function Login() {
           )}
 
           {successMessage && (
-            <div className="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm text-center">
+            <div className="mb-4 p-3 rounded-lg bg-brand-green/10 border border-brand-green/20 text-brand-green text-sm text-center">
               {successMessage}
             </div>
           )}

@@ -49,7 +49,7 @@ export function KpiCards() {
       {kpis.map((kpi) => {
         const isPositiveChange = kpi.change > 0;
         const isGood = kpi.invert ? !isPositiveChange : isPositiveChange;
-        const colorClass = isGood ? "text-emerald-600" : "text-destructive";
+        const colorClass = isGood ? "text-brand-green" : "text-destructive";
         const Icon = isPositiveChange ? ArrowUpRight : ArrowDownRight;
 
         return (

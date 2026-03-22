@@ -16,13 +16,13 @@ const columnHelper = createColumnHelper<EmailRecord & { escalationLevel?: string
 
 function Badge({ children, variant }: { children: React.ReactNode, variant: 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'gray' }) {
   const variants = {
-    red: "bg-red-500/10 text-red-500 border-red-500/20",
-    orange: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-    yellow: "bg-yellow-500/10 text-yellow-500 border-yellow-500/20",
-    green: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-    blue: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    purple: "bg-purple-500/10 text-purple-500 border-purple-500/20",
-    gray: "bg-gray-500/10 text-gray-600 border-gray-500/20",
+    red: "bg-destructive/10 text-destructive border-destructive/20",
+    orange: "bg-brand-orange/10 text-brand-orange border-brand-orange/20",
+    yellow: "bg-brand-orange/10 text-brand-orange border-brand-orange/20",
+    green: "bg-brand-green/10 text-brand-green border-brand-green/20",
+    blue: "bg-brand-blue/10 text-brand-blue border-brand-blue/20",
+    purple: "bg-brand-purple-light/10 text-brand-purple-light border-brand-purple-light/20",
+    gray: "bg-muted text-muted-foreground border-border",
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${variants[variant]}`}>

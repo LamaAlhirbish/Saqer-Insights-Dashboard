@@ -39,15 +39,15 @@ function computeCriticalityScore(team: TeamOverviewData): number {
 }
 
 const slaHealthColors: Record<string, { bg: string; text: string; dot: string }> = {
-  Good: { bg: "bg-emerald-500/10", text: "text-emerald-400", dot: "bg-emerald-500" },
-  Warning: { bg: "bg-yellow-500/10", text: "text-yellow-400", dot: "bg-yellow-500" },
-  Critical: { bg: "bg-red-500/10", text: "text-red-400", dot: "bg-red-500" },
+  Good: { bg: "bg-brand-green/10", text: "text-brand-green", dot: "bg-brand-green" },
+  Warning: { bg: "bg-brand-orange/10", text: "text-brand-orange", dot: "bg-brand-orange" },
+  Critical: { bg: "bg-destructive/10", text: "text-destructive", dot: "bg-destructive" },
 };
 
 const statusColors: Record<string, { bg: string; text: string }> = {
-  Stable: { bg: "bg-emerald-500/10 border-emerald-500/20", text: "text-emerald-400" },
-  "Needs Attention": { bg: "bg-yellow-500/10 border-yellow-500/20", text: "text-yellow-400" },
-  Critical: { bg: "bg-red-500/10 border-red-500/20", text: "text-red-400" },
+  Stable: { bg: "bg-brand-green/10 border-brand-green/20", text: "text-brand-green" },
+  "Needs Attention": { bg: "bg-brand-orange/10 border-brand-orange/20", text: "text-brand-orange" },
+  Critical: { bg: "bg-destructive/10 border-destructive/20", text: "text-destructive" },
 };
 
 export default function Overview() {
@@ -142,8 +142,8 @@ export default function Overview() {
               </div>
 
               {team.highestEscalationLevel && team.highestEscalationLevel !== "-" && (
-                <div className="mb-4 px-3 py-2 rounded-lg bg-orange-500/10 border border-orange-500/20">
-                  <span className="text-xs text-orange-400 font-medium">
+                <div className="mb-4 px-3 py-2 rounded-lg bg-brand-orange/10 border border-brand-orange/20">
+                  <span className="text-xs text-brand-orange font-medium">
                     Escalated to {team.highestEscalationLevel} ({team.highestEscalationCount} email{team.highestEscalationCount !== 1 ? "s" : ""})
                   </span>
                 </div>
@@ -192,14 +192,14 @@ function KpiItem({
     <div className="flex items-center gap-2">
       <Icon
         className={`w-4 h-4 shrink-0 ${
-          warn ? "text-destructive" : good ? "text-emerald-500" : "text-muted-foreground"
+          warn ? "text-destructive" : good ? "text-brand-green" : "text-muted-foreground"
         }`}
       />
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground truncate">{label}</p>
         <p
           className={`text-sm font-semibold ${
-            warn ? "text-destructive" : good ? "text-emerald-400" : "text-foreground"
+            warn ? "text-destructive" : good ? "text-brand-green" : "text-foreground"
           }`}
         >
           {value}

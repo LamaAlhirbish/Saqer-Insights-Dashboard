@@ -244,7 +244,7 @@ export default function UserManagement() {
     <AppLayout hideFilters>
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2 transition-all ${
-          toast.type === "success" ? "bg-emerald-500/90 text-white" : "bg-destructive/90 text-white"
+          toast.type === "success" ? "bg-brand-green/90 text-white" : "bg-destructive/90 text-white"
         }`}>
           {toast.type === "success" ? <UserCheck className="w-4 h-4" /> : <X className="w-4 h-4" />}
           {toast.msg}
@@ -320,7 +320,7 @@ export default function UserManagement() {
                             key={t.teamId}
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium border ${
                               t.teamRole === "manager"
-                                ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                                ? "bg-brand-yellow/10 text-brand-orange border-brand-yellow/20"
                                 : "bg-primary/10 text-primary border-primary/20"
                             }`}
                           >
@@ -333,12 +333,12 @@ export default function UserManagement() {
                     <td className="px-4 py-4 hidden sm:table-cell">
                       <div className="flex items-center gap-2 flex-wrap">
                         {u.isAdmin && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-brand-yellow/10 text-brand-orange border border-brand-yellow/20">
                             <ShieldCheck className="w-3 h-3" /> Admin
                           </span>
                         )}
                         {u.canManageUsers && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-violet-500/10 text-violet-400 border border-violet-500/20">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-brand-purple-light/10 text-brand-purple-light border border-brand-purple-light/20">
                             <Shield className="w-3 h-3" /> User Mgr
                           </span>
                         )}
@@ -350,10 +350,10 @@ export default function UserManagement() {
                     <td className="px-4 py-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
                         u.isActive
-                          ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                          ? "bg-brand-green/10 text-brand-green border border-brand-green/20"
                           : "bg-muted text-muted-foreground border border-border"
                       }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${u.isActive ? "bg-emerald-500" : "bg-muted-foreground"}`} />
+                        <span className={`w-1.5 h-1.5 rounded-full ${u.isActive ? "bg-brand-green" : "bg-muted-foreground"}`} />
                         {u.isActive ? "Active" : "Inactive"}
                       </span>
                     </td>
@@ -372,7 +372,7 @@ export default function UserManagement() {
                           className={`p-1.5 rounded-lg transition-colors ${
                             u.isActive
                               ? "hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                              : "hover:bg-emerald-500/10 text-muted-foreground hover:text-emerald-400"
+                              : "hover:bg-brand-green/10 text-muted-foreground hover:text-brand-green"
                           }`}
                         >
                           {u.isActive ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
@@ -500,7 +500,7 @@ export default function UserManagement() {
                             onClick={() => setTeamLevel(t.id, "manager")}
                             className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all flex items-center gap-1 ${
                               level === "manager"
-                                ? "bg-amber-500/15 border-amber-500/40 text-amber-400"
+                                ? "bg-brand-yellow/15 border-brand-yellow/40 text-brand-orange"
                                 : "bg-transparent border-transparent text-muted-foreground hover:bg-muted/50"
                             }`}
                           >
@@ -514,39 +514,39 @@ export default function UserManagement() {
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   <span className="text-primary font-medium">View</span> — can see team data.{" "}
-                  <span className="text-amber-400 font-medium">Manager</span> — has elevated privileges for that team.
+                  <span className="text-brand-orange font-medium">Manager</span> — has elevated privileges for that team.
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">System Permissions</label>
                 <div className="space-y-2">
-                  <label className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-amber-500/30 cursor-pointer transition-colors">
+                  <label className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-brand-yellow/30 cursor-pointer transition-colors">
                     <input
                       type="checkbox"
                       checked={form.isAdmin}
                       onChange={(e) => setForm((p) => ({ ...p, isAdmin: e.target.checked }))}
-                      className="w-4 h-4 accent-amber-500 rounded shrink-0"
+                      className="w-4 h-4 accent-brand-yellow rounded shrink-0"
                     />
                     <div>
                       <div className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-brand-orange" />
                         System Administrator
                       </div>
                       <div className="text-xs text-muted-foreground">Full access to all teams, data, and settings</div>
                     </div>
                   </label>
 
-                  <label className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-violet-500/30 cursor-pointer transition-colors">
+                  <label className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-brand-purple-light/30 cursor-pointer transition-colors">
                     <input
                       type="checkbox"
                       checked={form.canManageUsers}
                       onChange={(e) => setForm((p) => ({ ...p, canManageUsers: e.target.checked }))}
-                      className="w-4 h-4 accent-violet-500 rounded shrink-0"
+                      className="w-4 h-4 accent-brand-purple-light rounded shrink-0"
                     />
                     <div>
                       <div className="text-sm font-semibold text-foreground flex items-center gap-1.5">
-                        <Shield className="w-3.5 h-3.5 text-violet-400" />
+                        <Shield className="w-3.5 h-3.5 text-brand-purple-light" />
                         User Manager
                       </div>
                       <div className="text-xs text-muted-foreground">Can create, edit, and deactivate user accounts</div>

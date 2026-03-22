@@ -87,8 +87,8 @@ export default function ResetPassword() {
           <div className="bg-card border border-border rounded-2xl p-8 shadow-xl space-y-5">
             {success ? (
               <div className="text-center space-y-4">
-                <div className="w-12 h-12 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto">
-                  <svg className="w-6 h-6 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div className="w-12 h-12 bg-brand-green/20 rounded-full flex items-center justify-center mx-auto">
+                  <svg className="w-6 h-6 text-brand-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>

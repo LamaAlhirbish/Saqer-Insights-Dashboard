@@ -12,15 +12,15 @@ const statusConfig: Record<
 > = {
   Completed: {
     icon: CheckCircle2,
-    color: "text-emerald-400",
-    bgColor: "bg-emerald-500/10",
-    borderColor: "border-emerald-500/30",
+    color: "text-brand-green",
+    bgColor: "bg-brand-green/10",
+    borderColor: "border-brand-green/30",
   },
   "In Progress": {
     icon: Loader2,
-    color: "text-blue-400",
-    bgColor: "bg-blue-500/10",
-    borderColor: "border-blue-500/30",
+    color: "text-brand-blue",
+    bgColor: "bg-brand-blue/10",
+    borderColor: "border-brand-blue/30",
   },
   Pending: {
     icon: Clock,

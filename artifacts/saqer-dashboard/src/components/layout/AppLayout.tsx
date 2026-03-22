@@ -109,7 +109,7 @@ export function AppLayout({ children, hideFilters }: { children: ReactNode; hide
               <span>Last updated: {formattedTime}</span>
               <div className="h-3 w-px bg-border"></div>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" style={{ animation: 'pulse-dot 2s ease-in-out infinite' }} />
+                <span className="w-2 h-2 rounded-full bg-brand-green" style={{ animation: 'pulse-dot 2s ease-in-out infinite' }} />
                 Updates every 5 min
               </span>
             </div>
@@ -142,10 +142,10 @@ export function AppLayout({ children, hideFilters }: { children: ReactNode; hide
                         <span className="text-xs font-mono text-primary">{email.id}</span>
                         <span className={cn(
                           "text-xs px-2 py-0.5 rounded-full font-medium",
-                          email.status === "Resolved" && "bg-emerald-500/20 text-emerald-400",
+                          email.status === "Resolved" && "bg-brand-green/20 text-brand-green",
                           email.status === "Delayed" && "bg-destructive/20 text-destructive",
-                          email.status === "In Progress" && "bg-blue-500/20 text-blue-400",
-                          email.status === "Open" && "bg-yellow-500/20 text-yellow-400"
+                          email.status === "In Progress" && "bg-brand-blue/20 text-brand-blue",
+                          email.status === "Open" && "bg-brand-orange/20 text-brand-orange"
                         )}>{email.status}</span>
                       </div>
                       <p className="text-sm text-foreground truncate" dir="auto">{email.subject}</p>

@@ -63,35 +63,35 @@ export default function EmailDetail() {
 
   const statusColor = cn(
     "px-3 py-1 rounded-full text-xs font-semibold inline-block",
-    email.status === "Resolved" && "bg-emerald-500/20 text-emerald-400",
+    email.status === "Resolved" && "bg-brand-green/20 text-brand-green",
     email.status === "Delayed" && "bg-destructive/20 text-destructive",
-    email.status === "In Progress" && "bg-blue-500/20 text-blue-400",
-    email.status === "Open" && "bg-yellow-500/20 text-yellow-400"
+    email.status === "In Progress" && "bg-brand-blue/20 text-brand-blue",
+    email.status === "Open" && "bg-brand-orange/20 text-brand-orange"
   );
 
   const priorityColor = cn(
     "px-3 py-1 rounded-full text-xs font-semibold inline-block",
-    email.priority === "Critical" && "bg-red-500/20 text-red-400",
-    email.priority === "High" && "bg-orange-500/20 text-orange-400",
-    email.priority === "Medium" && "bg-blue-500/20 text-blue-400",
-    email.priority === "Low" && "bg-emerald-500/20 text-emerald-400"
+    email.priority === "Critical" && "bg-destructive/20 text-destructive",
+    email.priority === "High" && "bg-brand-orange/20 text-brand-orange",
+    email.priority === "Medium" && "bg-brand-blue/20 text-brand-blue",
+    email.priority === "Low" && "bg-brand-green/20 text-brand-green"
   );
 
   const slaColor = cn(
     "px-3 py-1 rounded-full text-xs font-semibold inline-block",
-    email.slaStatus === "On Track" && "bg-emerald-500/20 text-emerald-400",
-    email.slaStatus === "Warning" && "bg-yellow-500/20 text-yellow-400",
-    email.slaStatus === "At Risk" && "bg-orange-500/20 text-orange-400",
-    email.slaStatus === "Breached" && "bg-red-500/20 text-red-400"
+    email.slaStatus === "On Track" && "bg-brand-green/20 text-brand-green",
+    email.slaStatus === "Warning" && "bg-brand-orange/20 text-brand-orange",
+    email.slaStatus === "At Risk" && "bg-brand-orange/20 text-brand-orange",
+    email.slaStatus === "Breached" && "bg-destructive/20 text-destructive"
   );
 
   const escalationLevel = email.escalationLevel || "-";
   const escalationColor = cn(
     "px-3 py-1 rounded-full text-xs font-semibold inline-block",
-    escalationLevel === "GM" && "bg-red-500/20 text-red-400",
-    escalationLevel === "VP" && "bg-orange-500/20 text-orange-400",
-    escalationLevel === "Director" && "bg-blue-500/20 text-blue-400",
-    escalationLevel === "Section Manager" && "bg-emerald-500/20 text-emerald-400"
+    escalationLevel === "GM" && "bg-destructive/20 text-destructive",
+    escalationLevel === "VP" && "bg-brand-purple-light/20 text-brand-purple-light",
+    escalationLevel === "Director" && "bg-brand-blue/20 text-brand-blue",
+    escalationLevel === "Section Manager" && "bg-brand-green/20 text-brand-green"
   );
 
   const subjectDir = isArabic(email.subject) ? "rtl" : "ltr";
