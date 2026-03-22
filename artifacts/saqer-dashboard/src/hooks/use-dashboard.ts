@@ -40,6 +40,7 @@ function useFilterQueryString() {
   return useMemo(() => {
     const params = new URLSearchParams();
     if (filters.dateRange) params.set("dateRange", filters.dateRange);
+    if (filters.department && filters.department !== "All Sections") params.set("section", filters.department);
     if (filters.team && filters.team !== "All Teams") params.set("team", filters.team);
     if (filters.category && filters.category !== "All Categories") params.set("category", filters.category);
     if (filters.priority && filters.priority !== "All Priorities") params.set("priority", filters.priority);

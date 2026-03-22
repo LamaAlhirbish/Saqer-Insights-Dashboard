@@ -454,14 +454,6 @@ router.get("/delayed-by-category", async (req, res) => {
   }
 });
 
-const ESCALATION_COLORS: Record<string, string> = {
-  None: "hsl(217 91% 60%)",
-  "Section Manager": "hsl(45 93% 55%)",
-  Director: "hsl(35 90% 55%)",
-  GM: "hsl(0 84% 60%)",
-  VP: "hsl(280 70% 55%)",
-};
-
 router.get("/emails-by-escalation", async (req, res) => {
   try {
     const query = req.query as Record<string, unknown>;
@@ -471,7 +463,8 @@ router.get("/emails-by-escalation", async (req, res) => {
     const result = await pool.query(
       `
       SELECT
-        COALESCE(el.name, 'None') AS escalation_level,
+        COALESCE(el.name, 'Normal') AS escalation_level,
+        COALESCE(el.color, '#8e9aa0') AS escalation_color,
         COALESCE(el.level, 0) AS level_order,
         COUNT(er.id) AS count
       FROM email_records er
@@ -483,15 +476,15 @@ router.get("/emails-by-escalation", async (req, res) => {
       LEFT JOIN email_statuses es ON er.status_id = es.id
       LEFT JOIN sla_levels sl ON er.sla_level_id = sl.id
       ${wc}
-      GROUP BY el.name, el.level
+      GROUP BY el.name, el.color, el.level
       ORDER BY COALESCE(el.level, 0)
       `,
       filters.params
     );
     const data = result.rows.map((r) => ({
-      name: r.escalation_level === "None" ? "Normal" : r.escalation_level,
+      name: r.escalation_level,
       count: Number(r.count),
-      color: ESCALATION_COLORS[r.escalation_level] || "hsl(217 91% 60%)",
+      color: r.escalation_color,
     }));
     res.json(data);
   } catch (err) {
