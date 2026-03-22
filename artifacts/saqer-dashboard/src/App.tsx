@@ -58,7 +58,7 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           <FilterProvider>
-            <div className="dark">
+            <div>
               <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
                 <Router />
               </WouterRouter>

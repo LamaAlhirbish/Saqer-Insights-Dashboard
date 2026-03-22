@@ -45,6 +45,8 @@
   --color-chart-3: hsl(var(--chart-3));
   --color-chart-4: hsl(var(--chart-4));
   --color-chart-5: hsl(var(--chart-5));
+  --color-chart-6: hsl(var(--chart-6));
+  --color-chart-7: hsl(var(--chart-7));
 
   --color-sidebar: hsl(var(--sidebar));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
@@ -57,6 +59,16 @@
   --color-sidebar-accent-border: var(--sidebar-accent-border);
   --color-sidebar-ring: hsl(var(--sidebar-ring));
 
+  /* Brand palette — available as Tailwind utilities */
+  --color-brand-purple:       #4f008c;
+  --color-brand-pink:         #ff375e;
+  --color-brand-green:        #00c48c;
+  --color-brand-yellow:       #ffdd40;
+  --color-brand-purple-light: #a54ee1;
+  --color-brand-orange:       #ff6a39;
+  --color-brand-blue:         #1bced8;
+  --color-brand-silver:       #8e9aa0;
+
   --font-sans: 'Inter', sans-serif;
   --font-display: 'Plus Jakarta Sans', sans-serif;
 
@@ -67,70 +79,82 @@
 }
 
 :root {
+  /* ─── Base ─── */
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;
-  
+
+  /* ─── Card / Surface ─── */
   --card: 0 0% 100%;
   --card-foreground: 222 47% 11%;
   --card-border: 220 13% 91%;
-  
+
   --popover: 0 0% 100%;
   --popover-foreground: 222 47% 11%;
   --popover-border: 220 13% 91%;
-  
-  --primary: 289 56% 30%;
+
+  /* ─── Primary — Deep Purple #4f008c ─── */
+  --primary: 278 100% 27%;
   --primary-foreground: 0 0% 100%;
-  --primary-border: 289 56% 25%;
-  
-  --secondary: 220 14% 96%;
-  --secondary-foreground: 222 47% 11%;
-  --secondary-border: 220 13% 91%;
-  
+  --primary-border: 278 100% 22%;
+
+  /* ─── Secondary — subtle purple tint ─── */
+  --secondary: 278 40% 96%;
+  --secondary-foreground: 278 100% 27%;
+  --secondary-border: 278 40% 90%;
+
+  /* ─── Muted ─── */
   --muted: 220 14% 96%;
-  --muted-foreground: 220 9% 46%;
+  --muted-foreground: 200 9% 46%;
   --muted-border: 220 13% 91%;
-  
-  --accent: 289 56% 30%;
+
+  /* ─── Accent — Pink #ff375e ─── */
+  --accent: 348 100% 61%;
   --accent-foreground: 0 0% 100%;
-  --accent-border: 289 56% 25%;
-  
-  --destructive: 0 84% 60%;
+  --accent-border: 348 100% 55%;
+
+  /* ─── Destructive — Pink #ff375e ─── */
+  --destructive: 348 100% 61%;
   --destructive-foreground: 0 0% 100%;
-  --destructive-border: 0 84% 50%;
-  
+  --destructive-border: 348 100% 52%;
+
+  /* ─── Borders / Inputs / Ring ─── */
   --border: 220 13% 91%;
   --input: 220 14% 96%;
-  --ring: 289 56% 30%;
-  
-  --sidebar: 289 56% 22%;
+  --ring: 278 100% 27%;
+
+  /* ─── Sidebar — deep purple ─── */
+  --sidebar: 278 100% 20%;
   --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 289 56% 18%;
+  --sidebar-border: 278 100% 16%;
   --sidebar-primary: 0 0% 100%;
-  --sidebar-primary-foreground: 289 56% 22%;
-  --sidebar-accent: 289 56% 28%;
+  --sidebar-primary-foreground: 278 100% 20%;
+  --sidebar-accent: 278 100% 28%;
   --sidebar-accent-foreground: 0 0% 100%;
   --sidebar-ring: 0 0% 100%;
 
-  --chart-1: 289 56% 30%;
-  --chart-2: 289 76% 50%;
-  --chart-3: 180 72% 40%;
-  --chart-4: 340 82% 55%;
-  --chart-5: 45 93% 50%;
+  /* ─── Charts ─── */
+  --chart-1: 278 100% 27%;   /* #4f008c — deep purple    */
+  --chart-2: 348 100% 61%;   /* #ff375e — pink           */
+  --chart-3: 161 100% 38%;   /* #00c48c — green          */
+  --chart-4: 49  100% 63%;   /* #ffdd40 — yellow         */
+  --chart-5: 183 71%  48%;   /* #1bced8 — light blue     */
+  --chart-6: 276 69%  60%;   /* #a54ee1 — light purple   */
+  --chart-7: 15  100% 61%;   /* #ff6a39 — orange         */
 
   --radius: 0.75rem;
 
   --shadow-2xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.04);
-  --shadow-xs: 0px 1px 3px 0px hsl(0 0% 0% / 0.06);
-  --shadow-sm: 0px 2px 6px 0px hsl(0 0% 0% / 0.08);
-  --shadow: 0px 4px 12px 0px hsl(0 0% 0% / 0.08);
-  --shadow-md: 0px 6px 16px 0px hsl(0 0% 0% / 0.1);
-  --shadow-lg: 0px 8px 24px 0px hsl(0 0% 0% / 0.12);
-  --shadow-xl: 0px 12px 32px 0px hsl(0 0% 0% / 0.14);
+  --shadow-xs:  0px 1px 3px 0px hsl(0 0% 0% / 0.06);
+  --shadow-sm:  0px 2px 6px 0px hsl(0 0% 0% / 0.08);
+  --shadow:     0px 4px 12px 0px hsl(0 0% 0% / 0.08);
+  --shadow-md:  0px 6px 16px 0px hsl(0 0% 0% / 0.10);
+  --shadow-lg:  0px 8px 24px 0px hsl(0 0% 0% / 0.12);
+  --shadow-xl:  0px 12px 32px 0px hsl(0 0% 0% / 0.14);
 }
 
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  50%       { opacity: 0.4; }
 }
 
 @layer base {
@@ -147,14 +171,8 @@
     @apply font-bold tracking-tight;
   }
 
-  /* Custom sleek scrollbar */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  ::-webkit-scrollbar-track {
-    @apply bg-background;
-  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { @apply bg-background; }
   ::-webkit-scrollbar-thumb {
     @apply bg-muted-foreground/20 rounded-full hover:bg-muted-foreground/40 transition-colors;
   }
