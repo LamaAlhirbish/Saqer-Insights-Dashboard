@@ -31,7 +31,11 @@ router.get("/", async (req, res) => {
         u.created_at AS "createdAt",
         COALESCE(
           JSON_AGG(
-            JSON_BUILD_OBJECT('teamId', t.id, 'teamName', t.name)
+            JSON_BUILD_OBJECT(
+              'teamId', t.id,
+              'teamName', t.name,
+              'teamRole', COALESCE(uta.role, 'member')
+            )
             ORDER BY t.name
           ) FILTER (WHERE t.id IS NOT NULL),
           '[]'
@@ -49,59 +53,63 @@ router.get("/", async (req, res) => {
   }
 });
 
+async function applyTeamAccess(userId: number, teamAccess: { teamId: number; role: string }[]) {
+  await pool.query(`DELETE FROM user_team_access WHERE user_id = $1`, [userId]);
+  for (const { teamId, role } of teamAccess) {
+    const teamRes = await pool.query(`SELECT section_id FROM teams WHERE id = $1`, [teamId]);
+    if (teamRes.rows.length > 0) {
+      const sectionId = teamRes.rows[0].section_id;
+      await pool.query(`
+        INSERT INTO user_team_access (user_id, team_id, section_id, role)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (user_id, team_id) DO UPDATE SET role = $4
+      `, [userId, teamId, sectionId, role || "member"]);
+    }
+  }
+}
+
 router.post("/", async (req, res) => {
   try {
-    const { username, email, password, fullName, role, isAdmin, canManageUsers, teamIds } = req.body;
+    const { email, password, fullName, isAdmin, canManageUsers, teamAccess } = req.body;
 
     if (!email || !password || !fullName) {
       res.status(400).json({ error: "Email, password, and full name are required" });
       return;
     }
 
-    const existingEmail = await pool.query(`SELECT id FROM users WHERE email = $1`, [email.toLowerCase()]);
-    if (existingEmail.rows.length > 0) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      res.status(400).json({ error: "Please enter a valid email address" });
+      return;
+    }
+
+    const existing = await pool.query(`SELECT id FROM users WHERE email = $1`, [email.toLowerCase()]);
+    if (existing.rows.length > 0) {
       res.status(409).json({ error: "A user with this email already exists" });
       return;
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const generatedUsername = username?.trim() || email.split("@")[0];
+    const username = email.split("@")[0];
 
     const userResult = await pool.query(`
       INSERT INTO users (username, email, password_hash, full_name, role, is_admin, can_manage_users, is_active)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, true)
+      VALUES ($1, $2, $3, $4, 'user', $5, $6, true)
       RETURNING id, email, full_name AS "fullName", role, is_admin AS "isAdmin", can_manage_users AS "canManageUsers", is_active AS "isActive", created_at AS "createdAt"
-    `, [
-      generatedUsername,
-      email.toLowerCase(),
-      passwordHash,
-      fullName.trim(),
-      role || "user",
-      isAdmin === true,
-      canManageUsers === true,
-    ]);
+    `, [username, email.toLowerCase(), passwordHash, fullName.trim(), isAdmin === true, canManageUsers === true]);
 
     const newUser = userResult.rows[0];
 
-    if (Array.isArray(teamIds) && teamIds.length > 0) {
-      for (const teamId of teamIds) {
-        const teamRes = await pool.query(`SELECT section_id FROM teams WHERE id = $1`, [teamId]);
-        if (teamRes.rows.length > 0) {
-          const sectionId = teamRes.rows[0].section_id;
-          await pool.query(`
-            INSERT INTO user_team_access (user_id, team_id, section_id)
-            VALUES ($1, $2, $3)
-            ON CONFLICT DO NOTHING
-          `, [newUser.id, teamId, sectionId]);
-        }
-      }
+    if (Array.isArray(teamAccess) && teamAccess.length > 0) {
+      await applyTeamAccess(newUser.id, teamAccess);
     }
 
     const teamsResult = await pool.query(`
-      SELECT t.id AS "teamId", t.name AS "teamName"
+      SELECT t.id AS "teamId", t.name AS "teamName", COALESCE(uta.role, 'member') AS "teamRole"
       FROM user_team_access uta
       JOIN teams t ON t.id = uta.team_id
       WHERE uta.user_id = $1
+      ORDER BY t.name
     `, [newUser.id]);
 
     res.status(201).json({ ...newUser, teams: teamsResult.rows });
@@ -119,7 +127,7 @@ router.put("/:id", async (req, res) => {
       return;
     }
 
-    const { fullName, role, isAdmin, canManageUsers, isActive, password, teamIds } = req.body;
+    const { fullName, isAdmin, canManageUsers, isActive, password, teamAccess } = req.body;
 
     const existing = await pool.query(`SELECT id FROM users WHERE id = $1`, [userId]);
     if (existing.rows.length === 0) {
@@ -132,7 +140,6 @@ router.put("/:id", async (req, res) => {
     let idx = 1;
 
     if (fullName !== undefined) { setParts.push(`full_name = $${idx++}`); values.push(fullName.trim()); }
-    if (role !== undefined) { setParts.push(`role = $${idx++}`); values.push(role); }
     if (isAdmin !== undefined) { setParts.push(`is_admin = $${idx++}`); values.push(isAdmin === true); }
     if (canManageUsers !== undefined) { setParts.push(`can_manage_users = $${idx++}`); values.push(canManageUsers === true); }
     if (isActive !== undefined) { setParts.push(`is_active = $${idx++}`); values.push(isActive === true); }
@@ -142,33 +149,24 @@ router.put("/:id", async (req, res) => {
       values.push(hash);
     }
     setParts.push(`updated_at = now()`);
-
     values.push(userId);
+
     const userResult = await pool.query(`
       UPDATE users SET ${setParts.join(", ")}
       WHERE id = $${idx}
       RETURNING id, email, full_name AS "fullName", role, is_admin AS "isAdmin", can_manage_users AS "canManageUsers", is_active AS "isActive"
     `, values);
 
-    if (Array.isArray(teamIds)) {
-      await pool.query(`DELETE FROM user_team_access WHERE user_id = $1`, [userId]);
-      for (const teamId of teamIds) {
-        const teamRes = await pool.query(`SELECT section_id FROM teams WHERE id = $1`, [teamId]);
-        if (teamRes.rows.length > 0) {
-          await pool.query(`
-            INSERT INTO user_team_access (user_id, team_id, section_id)
-            VALUES ($1, $2, $3)
-            ON CONFLICT DO NOTHING
-          `, [userId, teamId, teamRes.rows[0].section_id]);
-        }
-      }
+    if (Array.isArray(teamAccess)) {
+      await applyTeamAccess(userId, teamAccess);
     }
 
     const teamsResult = await pool.query(`
-      SELECT t.id AS "teamId", t.name AS "teamName"
+      SELECT t.id AS "teamId", t.name AS "teamName", COALESCE(uta.role, 'member') AS "teamRole"
       FROM user_team_access uta
       JOIN teams t ON t.id = uta.team_id
       WHERE uta.user_id = $1
+      ORDER BY t.name
     `, [userId]);
 
     res.json({ ...userResult.rows[0], teams: teamsResult.rows });
