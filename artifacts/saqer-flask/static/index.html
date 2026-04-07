@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saqer AI – Intelligent Mailbox Management</title>
+  <link rel="icon" type="image/png" href="images/logo.png">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- App -->
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+
+<!-- ═══════════ LOGIN PAGE ═══════════ -->
+<div id="page-login">
+  <div class="login-box" id="login-box">
+    <!-- Rendered by JS: renderLogin() / renderForgotPassword() / renderResetPassword() -->
+    <div class="animate-pulse" style="height:320px;background:var(--muted);border-radius:12px"></div>
+  </div>
+</div>
+
+<!-- ═══════════ APP SHELL ═══════════ -->
+<div id="app-shell" class="hidden">
+
+  <!-- Sidebar -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <img src="images/logo.png" alt="Saqer AI Logo"
+           onerror="this.outerHTML='<div style=\'width:32px;height:32px;border-radius:8px;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:16px\'>S</div>'">
+      <span class="sidebar-logo-text font-display">Saqer AI</span>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="sidebar-section">Main</div>
+      <a data-route="overview" onclick="navigateTo('overview')">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          </svg>
+        </span>
+        Overview
+      </a>
+      <a data-route="dashboard" onclick="navigateTo('dashboard')">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="12" width="4" height="9"/><rect x="10" y="7" width="4" height="14"/><rect x="17" y="3" width="4" height="18"/>
+          </svg>
+        </span>
+        Dashboard
+      </a>
+
+      <div class="sidebar-section">Operations</div>
+      <a>
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/>
+          </svg>
+        </span>
+        Mailbox Operations
+      </a>
+      <a>
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+        </span>
+        Advanced Analytics
+      </a>
+      <a>
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 3-1.5 4.5L6 9l4.5 1.5L12 15l1.5-4.5L18 9l-4.5-1.5L12 3z"/>
+            <path d="M5 17l-1 3 3-1-2-2zM19 17l-2 2 3 1-1-3z"/>
+          </svg>
+        </span>
+        AI Insights
+      </a>
+
+      <div class="sidebar-section">Admin</div>
+      <a data-route="users" id="nav-users-btn" onclick="navigateTo('users')" style="display:none">
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </span>
+        User Management
+      </a>
+      <a>
+        <span class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.07 4.93 17.66 6.34M6.34 17.66l-1.41 1.41M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M20 12h2M2 12h2M12 20v2M12 2v2"/>
+          </svg>
+        </span>
+        Settings
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-user">
+        <div class="sidebar-avatar" id="sidebar-avatar">?</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:600;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" id="sidebar-username">User</div>
+          <div style="font-size:10px;color:var(--muted-fg)">CUSO</div>
+        </div>
+        <button class="icon-btn danger" onclick="logout()" title="Sign Out" style="width:28px;height:28px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Area -->
+  <div id="main-area">
+
+    <!-- Header -->
+    <header id="header">
+      <div id="header-left">
+        <!-- Mobile menu button -->
+        <button class="icon-btn" id="mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')" style="display:none">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+        <span id="header-title" class="font-display">Intelligent Mailbox Management</span>
+        <span id="header-date" style="font-size:13px;color:var(--muted-fg)"></span>
+      </div>
+      <div id="header-right">
+        <div class="live-badge">
+          <div class="live-dot"></div>
+          <span>Live</span>
+          <span id="last-updated"></span>
+        </div>
+
+        <!-- Global Search -->
+        <div class="search-wrap" style="position:relative">
+          <span class="search-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+          </span>
+          <input type="text" id="search-input" placeholder="Search emails…" autocomplete="off">
+          <div id="search-dropdown" class="hidden"></div>
+        </div>
+
+        <!-- User info -->
+        <span id="header-username" style="font-size:13px;font-weight:500;color:var(--foreground)"></span>
+
+        <button class="icon-btn danger" onclick="logout()" title="Sign Out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Filter Bar -->
+    <div id="filter-bar">
+      <!-- Rendered by JS: renderFilterBar() -->
+    </div>
+
+    <!-- Page Content -->
+    <main id="page-content">
+      <!-- All pages rendered dynamically by JS router -->
+      <div style="display:flex;align-items:center;justify-content:center;height:60vh">
+        <div class="animate-pulse" style="width:200px;height:20px;background:var(--muted);border-radius:8px"></div>
+      </div>
+    </main>
+
+  </div><!-- /main-area -->
+</div><!-- /app-shell -->
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<script>
+  // Set date in header
+  document.addEventListener('DOMContentLoaded', function() {
+    const d = document.getElementById('header-date');
+    if (d) d.textContent = new Date().toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+    // Update sidebar user when user state is available
+    const updateSidebarUser = setInterval(function() {
+      if (window.state && state.user) {
+        clearInterval(updateSidebarUser);
+        const av = document.getElementById('sidebar-avatar');
+        const un = document.getElementById('sidebar-username');
+        const n = state.user.fullName || state.user.email || 'User';
+        if (av) av.textContent = n[0].toUpperCase();
+        if (un) un.textContent = n;
+      }
+    }, 200);
+
+    // Responsive mobile menu
+    const mq = window.matchMedia('(max-width: 900px)');
+    function onResize() {
+      const btn = document.getElementById('mobile-menu-btn');
+      if (btn) btn.style.display = mq.matches ? '' : 'none';
+    }
+    mq.addEventListener('change', onResize);
+    onResize();
+  });
+</script>
+
+</body>
+</html>
